@@ -1,0 +1,82 @@
+========================================================================
+             SMART PARKING BLOCKCHAIN - RUN INSTRUCTIONS
+========================================================================
+
+Author: NayrouzTarik
+Date: 2025-12-17
+
+------------------------------------------------------------------------
+1. PREREQUISITES
+------------------------------------------------------------------------
+Ensure you have the following installed on your machine (WSL2 / Linux):
+- Docker & Docker Compose
+- Node.js (v18+)
+- NPM
+- Hyperledger Fabric Binaries (already in fabric-samples/bin)
+
+------------------------------------------------------------------------
+2. STARTING THE BLOCKCHAIN NETWORK
+------------------------------------------------------------------------
+This step is critical. We use a custom script to ensure a clean state.
+
+Open Terminal #1:
+  cd ~/smart-parking-blockchain/fabric-samples/test-network
+  
+  # Ensure script is executable (first time only)
+  chmod +x rebuild-network.sh
+  
+  # Run the rebuild script
+  ./rebuild-network.sh
+
+*WAIT* (approx 3-5 minutes) until you see "✅ NETWORK REBUILD COMPLETE".
+
+This script automatically:
+- Stops any running containers to avoid caching issues
+- Recreates the channel 'parkingchannel'
+- Deploys the corrected chaincode 'smartparking' (v2.0)
+- Initializes the ledger with 100 spots
+
+------------------------------------------------------------------------
+3. STARTING THE BACKEND API
+------------------------------------------------------------------------
+Open Terminal #2:
+  cd ~/smart-parking-blockchain/smart-parking-project/backend-api
+  
+  # Install dependencies (first time only)
+  npm install
+  
+  # Start the server
+  npm run dev
+
+You should see: "Server running on port 3000" and "Connected to gateway..."
+
+------------------------------------------------------------------------
+4. STARTING THE FRONTEND DASHBOARD
+------------------------------------------------------------------------
+Open Terminal #3:
+  cd ~/smart-parking-blockchain/smart-parking-project/frontend-dashboard
+  
+  # Install dependencies (first time only)
+  npm install
+  
+  # Start the dashboard
+  npm run dev
+
+Open your browser to: http://localhost:5173
+
+------------------------------------------------------------------------
+TROUBLESHOOTING NOTES
+------------------------------------------------------------------------
+- "Expected 2 parameters" Error: 
+  This is fixed in chaincode v2.0 which uses the name 'smartparking'.
+  Running ./rebuild-network.sh ensures this correct version is active.
+
+- Backend Connection Errors:
+  If the backend fails to connect, try restarting it AFTER the network
+  rebuild is totally complete.
+
+- Stopping the Project:
+  To stop everything and save resources:
+  cd ~/smart-parking-blockchain/fabric-samples/test-network
+  ./network.sh down
+========================================================================
