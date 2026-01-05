@@ -7,7 +7,7 @@ const WebSocket = require('ws');
 const axios = require('axios');
 const PredictionEngine = require('./prediction-engine');
 const RecommendationEngine = require('./recommendation-engine');
-const ExperimentAnalyzer = require('./experiment-analyzer');
+// const ExperimentAnalyzer = require('./experiment-analyzer');
 
 const app = express();
 const PORT = process.env.PORT || 3002;
@@ -21,7 +21,7 @@ app.use(express.json());
 // Initialize engines
 const predictionEngine = new PredictionEngine();
 const recommendationEngine = new RecommendationEngine();
-const experimentAnalyzer = new ExperimentAnalyzer();
+// const experimentAnalyzer = new ExperimentAnalyzer();
 
 // WebSocket connection to backend
 let ws;
@@ -89,7 +89,7 @@ app.get('/health', (req, res) => {
 app.get('/api/predictions/parking', async (req, res) => {
     try {
         const { zone, time } = req.query;
-        const prediction = predictionEngine.predictParkingAvailability(zone, time);
+        const prediction = await predictionEngine.predictParkingAvailability(zone, time);
         res.json({
             success: true,
             data: prediction
@@ -103,7 +103,7 @@ app.get('/api/predictions/parking', async (req, res) => {
 app.get('/api/predictions/performance', async (req, res) => {
     try {
         const { tps } = req.query;
-        const prediction = predictionEngine.predictPerformance(parseFloat(tps));
+        const prediction = await predictionEngine.predictPerformance(parseFloat(tps));
         res.json({
             success: true,
             data: prediction
@@ -117,7 +117,7 @@ app.get('/api/predictions/performance', async (req, res) => {
 app.get('/api/recommendations/blockchain', async (req, res) => {
     try {
         const { targetTps, maxLatency } = req.query;
-        const recommendation = recommendationEngine.recommendBlockchainConfig({
+        const recommendation = await recommendationEngine.recommendBlockchainConfig({
             targetTps: parseFloat(targetTps) || 10,
             maxLatency: parseFloat(maxLatency) || 500
         });
@@ -136,8 +136,7 @@ app.get('/api/recommendations/parking', async (req, res) => {
         // Fetch current parking data
         const response = await axios.get(`${BACKEND_URL}/api/parking/spots`);
         const spots = response.data.data || [];
-        
-        const recommendation = recommendationEngine.recommendParkingSpot(spots);
+        const recommendation = await recommendationEngine.recommendParkingSpot(spots);
         res.json({
             success: true,
             data: recommendation
@@ -147,46 +146,17 @@ app.get('/api/recommendations/parking', async (req, res) => {
     }
 });
 
-// Analyze experiment results
-app.post('/api/analysis/experiment', async (req, res) => {
-    try {
-        const { experimentId } = req.body;
-        
-        // Fetch experiment data
-        const response = await axios.get(`${BACKEND_URL}/api/experiments/${experimentId}`);
-        const experiment = response.data.data;
-        
-        const analysis = predictionEngine.analyzeExperiment(experiment);
-        res.json({
-            success: true,
-            data: analysis
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
+// Experiment analysis - DISABLED
+// app.post('/api/analysis/experiment', ...) 
 
-// Get insights from collected data AND experiment analysis
+// Get insights from collected data
 app.get('/api/insights', async (req, res) => {
     try {
-        // Combiner les insights temps-réel avec l'analyse des expériences
         const realtimeInsights = predictionEngine.generateInsights();
-        const experimentInsights = experimentAnalyzer.generateInsights();
-        
-        // Fusionner les insights
-        const combinedInsights = {
-            generatedAt: new Date().toISOString(),
-            insights: [
-                ...(experimentInsights.insights || []),
-                ...(realtimeInsights.insights || [])
-            ].slice(0, 6), // Limiter à 6 insights
-            dataStatus: realtimeInsights.dataStatus,
-            experimentsAnalyzed: experimentInsights.basedOnExperiments || 0
-        };
         
         res.json({
             success: true,
-            data: combinedInsights
+            data: realtimeInsights
         });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
@@ -194,111 +164,14 @@ app.get('/api/insights', async (req, res) => {
 });
 
 // ============================================
-// EXPERIMENT ANALYSIS ENDPOINTS (Real Data)
+// EXPERIMENT ENDPOINTS - DISABLED
 // ============================================
 
-// Get all experiments data
-app.get('/api/experiments', async (req, res) => {
-    try {
-        const data = experimentAnalyzer.getExperiments();
-        res.json({
-            success: true,
-            data
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Get full analysis of experiments
-app.get('/api/experiments/analysis', async (req, res) => {
-    try {
-        const analysis = experimentAnalyzer.getFullAnalysis();
-        res.json({
-            success: true,
-            data: analysis
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Get block size impact analysis
-app.get('/api/experiments/block-size-impact', async (req, res) => {
-    try {
-        const analysis = experimentAnalyzer.analyzeBlockSizeImpact();
-        res.json({
-            success: true,
-            data: analysis
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Get block frequency impact analysis
-app.get('/api/experiments/block-frequency-impact', async (req, res) => {
-    try {
-        const analysis = experimentAnalyzer.analyzeBlockFrequencyImpact();
-        res.json({
-            success: true,
-            data: analysis
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Get optimal configuration
-app.get('/api/experiments/optimal', async (req, res) => {
-    try {
-        const { priority } = req.query; // balanced, throughput, latency, reliability
-        const optimal = experimentAnalyzer.findOptimalConfiguration(priority || 'balanced');
-        res.json({
-            success: true,
-            data: optimal
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Reload experiments data
-app.post('/api/experiments/reload', async (req, res) => {
-    try {
-        const count = experimentAnalyzer.reload();
-        res.json({
-            success: true,
-            data: { experimentsLoaded: count }
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Compare blockchain configurations
-app.post('/api/analysis/compare-configs', async (req, res) => {
-    try {
-        const { configs } = req.body; // Array of experiment results with different configs
-        const comparison = predictionEngine.compareConfigurations(configs);
-        res.json({
-            success: true,
-            data: comparison
-        });
-    } catch (error) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-// Start server
+// Health check// Start server
 app.listen(PORT, () => {
     console.log(`🤖 AI Agent running on port ${PORT}`);
     console.log('');
     console.log('📡 API Endpoints:');
-    console.log(`   - Experiments:     http://localhost:${PORT}/api/experiments`);
-    console.log(`   - Analysis:        http://localhost:${PORT}/api/experiments/analysis`);
-    console.log(`   - Optimal Config:  http://localhost:${PORT}/api/experiments/optimal`);
-    console.log('');
     console.log(`   - Health:          http://localhost:${PORT}/health`);
     console.log(`   - Predictions:     http://localhost:${PORT}/api/predictions/*`);
     console.log(`   - Recommendations: http://localhost:${PORT}/api/recommendations/*`);

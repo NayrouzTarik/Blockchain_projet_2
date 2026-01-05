@@ -7,6 +7,9 @@ const experimentController = require('../controllers/experiment.controller');
 // Get all experiments
 router.get('/', (req, res) => experimentController.getAllExperiments(req, res));
 
+// Get all saved experiment results
+router.get('/results/all', (req, res) => experimentController.getAllResults(req, res));
+
 // Get current running experiment
 router.get('/current', (req, res) => experimentController.getCurrentExperiment(req, res));
 

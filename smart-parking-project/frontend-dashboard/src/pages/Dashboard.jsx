@@ -11,6 +11,7 @@ import {
   PieChart, Pie, Cell, Legend
 } from 'recharts';
 import { useStore } from '../store/useStore';
+import { ExperimentResultsWidget } from '../components/ExperimentResultsWidget';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
@@ -19,7 +20,7 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
  * Données live du parking, EV charging et blockchain
  */
 export default function Dashboard() {
-  const { metrics, isConnected, events } = useStore();
+  const { metrics, isConnected, events, parkingSpots } = useStore();
   
   // États locaux
   const [parkingStats, setParkingStats] = useState(null);
@@ -68,12 +69,14 @@ export default function Dashboard() {
         const data = await chargingRes.json();
         const stats = data.data || {};
         setChargingStats({
-          totalStations: stats.total || stats.totalStations || 40,
-          activeCharging: stats.active || stats.activeCharging || 0,
-          totalEnergyDelivered: stats.totalEnergy || stats.totalEnergyDelivered || 0
+          totalStations: stats.total || stats.totalStations || 50,
+          activeCharging: stats.charging || stats.active || stats.activeCharging || 0,
+          availableStations: stats.available || 0,
+          totalEnergyDelivered: stats.totalEnergy || stats.totalEnergyDelivered || 0,
+          maintenance: stats.maintenance || 0
         });
       } else {
-        setChargingStats({ totalStations: 40, activeCharging: 0, totalEnergyDelivered: 0 });
+        setChargingStats({ totalStations: 50, activeCharging: 0, availableStations: 50, totalEnergyDelivered: 0, maintenance: 0 });
       }
 
       if (spotsRes?.ok) {
@@ -101,9 +104,12 @@ export default function Dashboard() {
     }
   }, []);
 
-  // Initial fetch
+  // Initial fetch + periodic refresh
   useEffect(() => {
     fetchData();
+    // Refresh every 5 seconds to get updated data
+    const interval = setInterval(fetchData, 5000);
+    return () => clearInterval(interval);
   }, [fetchData]);
 
   // Update TPS history dynamically
@@ -165,7 +171,37 @@ export default function Dashboard() {
 
     const totalStations = chargingStats?.totalStations || 50;
     const activeCharging = chargingStats?.activeCharging || 0;
-    const totalEnergy = chargingStats?.totalEnergyDelivered || 0;
+    
+    // Calculate energy from parkingSpots (global store from ParkingMap)
+    // This has the real-time charging data (isCharging, chargedEnergy, etc.)
+    let totalEnergy = 0;
+    let chargingSessions = 0;
+    let totalChargingRevenue = 0;
+    
+    // Use parkingSpots from global store (synced from ParkingMap)
+    const spotsToCheck = parkingSpots && parkingSpots.length > 0 ? parkingSpots : spots;
+    
+    spotsToCheck.forEach(spot => {
+      // Count active charging sessions
+      if (spot.isCharging) {
+        chargingSessions++;
+        // Calculate current session energy (7kW average rate)
+        if (spot.chargeStartTime) {
+          const chargeDurationMins = (Date.now() - spot.chargeStartTime) / 60000;
+          const currentEnergy = (chargeDurationMins / 60) * 7; // 7kW average
+          totalEnergy += currentEnergy;
+          totalChargingRevenue += currentEnergy * 2.5; // 2.5 MAD/kWh
+        }
+      }
+      // Add accumulated energy from completed sessions
+      if (spot.chargedEnergy) {
+        totalEnergy += spot.chargedEnergy;
+      }
+      // Add accumulated revenue
+      if (spot.chargingCostAccumulated) {
+        totalChargingRevenue += spot.chargingCostAccumulated;
+      }
+    });
 
     const tps = parseFloat(metrics?.tps || metrics?.currentTps || 0);
     const latency = parseFloat(metrics?.averageLatency || metrics?.avgLatency || 0);
@@ -174,10 +210,10 @@ export default function Dashboard() {
 
     return {
       parking: { totalSpots, occupiedSpots, reservedSpots, availableSpots, occupancyRate },
-      charging: { totalStations, activeCharging, totalEnergy },
+      charging: { totalStations, activeCharging, totalEnergy, chargingSessions, totalChargingRevenue },
       blockchain: { tps, latency, successRate, totalTx }
     };
-  }, [parkingStats, chargingStats, metrics]);
+  }, [parkingStats, chargingStats, metrics, spots, parkingSpots]);
 
   // AI Insights basés sur experiments.json
   const aiInsights = useMemo(() => {
@@ -285,47 +321,6 @@ export default function Dashboard() {
             value={parkingStats?.violations || 0} 
             color="yellow"
             highlight={parkingStats?.violations > 0}
-          />
-        </div>
-      </section>
-
-      {/* Section EV Charging */}
-      <section>
-        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-          <Zap className="w-5 h-5 text-yellow-400" />
-          EV Charging
-          <span className="text-xs bg-yellow-500/20 text-yellow-400 px-2 py-0.5 rounded ml-2">
-            {kpis.charging.activeCharging} actives
-          </span>
-        </h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <KPICard 
-            icon={Battery} 
-            title="Bornes en charge" 
-            value={kpis.charging.activeCharging} 
-            unit={`/ ${kpis.charging.totalStations}`} 
-            color="yellow"
-          />
-          <KPICard 
-            icon={Zap} 
-            title="Énergie délivrée" 
-            value={kpis.charging.totalEnergy.toFixed(1)} 
-            unit="kWh" 
-            color="cyan"
-          />
-          <KPICard 
-            icon={DollarSign} 
-            title="Coût moyen" 
-            value={chargingStats?.avgCost?.toFixed(2) || '12.50'} 
-            unit="€" 
-            color="green"
-          />
-          <KPICard 
-            icon={Clock} 
-            title="Temps moyen" 
-            value={chargingStats?.avgDuration || 35} 
-            unit="min" 
-            color="purple"
           />
         </div>
       </section>
@@ -556,6 +551,15 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+
+      {/* Experiment Results Widget */}
+      <section>
+        <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+          <BarChart3 className="w-5 h-5 text-purple-400" />
+          Résultats des Expériences
+        </h2>
+        <ExperimentResultsWidget compact={true} />
+      </section>
 
       {/* Footer */}
       {lastRefresh && (

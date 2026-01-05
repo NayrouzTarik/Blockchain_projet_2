@@ -4,6 +4,7 @@ import Dashboard from './pages/Dashboard';
 import ParkingMap from './pages/ParkingMap';
 import BlockchainAnalysis from './pages/BlockchainAnalysis';
 import AIAgent from './pages/AIAgent';
+import ExperimentResults from './pages/ExperimentResults';
 import { useEffect } from 'react';
 import { useWebSocket } from './hooks/useWebSocket';
 
@@ -22,6 +23,7 @@ function App() {
           <Route path="/parking" element={<ParkingMap />} />
           <Route path="/blockchain" element={<BlockchainAnalysis />} />
           <Route path="/ai-agent" element={<AIAgent />} />
+          <Route path="/experiments" element={<ExperimentResults />} />
         </Routes>
       </Layout>
     </Router>

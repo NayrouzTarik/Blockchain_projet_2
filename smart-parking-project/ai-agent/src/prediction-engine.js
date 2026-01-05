@@ -1,6 +1,7 @@
 'use strict';
 
 const ss = require('simple-statistics');
+const { llmCompletion } = require('./utils/llm');
 
 /**
  * Prediction Engine for Smart Parking AI Agent
@@ -47,7 +48,7 @@ class PredictionEngine {
      * Predict parking availability for a zone at a given time
      * Returns format expected by ParkingPredictionsWidget
      */
-    predictParkingAvailability(zone, targetTime) {
+    async predictParkingAvailability(zone, targetTime) {
         const zones = ['A', 'B', 'C', 'D'];
         const currentHour = new Date().getHours();
         const isPeakHour = (currentHour >= 8 && currentHour <= 10) || 
@@ -133,14 +134,28 @@ class PredictionEngine {
         const avgOccupancy = Math.round(predictions.reduce((sum, p) => sum + p.predictedOccupancy, 0) / predictions.length);
         let globalInsight = '';
         
-        if (isPeakHour) {
-            globalInsight = `🚨 Heure de pointe détectée. Occupation moyenne prévue: ${avgOccupancy}%`;
-        } else if (avgOccupancy > 75) {
-            globalInsight = `⚠️ Forte occupation prévue (${avgOccupancy}%). Recommandation: Zone C moins sollicitée.`;
-        } else if (avgOccupancy < 40) {
-            globalInsight = `✅ Faible occupation prévue (${avgOccupancy}%). Toutes les zones sont accessibles.`;
-        } else {
-            globalInsight = `📊 Occupation normale prévue (${avgOccupancy}%). Zones A et D recommandées.`;
+        if (process.env.ENABLE_OPENAI === 'true') {
+            const prompt = `Smart city parking prediction: zones ${JSON.stringify(filteredPredictions)}. What is the global insight for parking availability?`;
+            try {
+                const llmResult = await llmCompletion(prompt, { max_tokens: 80 });
+                if (llmResult) {
+                    globalInsight = llmResult.trim();
+                }
+            } catch (e) {
+                // Fallback to default logic
+            }
+        }
+        
+        if (!globalInsight) {
+            if (isPeakHour) {
+                globalInsight = `🚨 Heure de pointe détectée. Occupation moyenne prévue: ${avgOccupancy}%`;
+            } else if (avgOccupancy > 75) {
+                globalInsight = `⚠️ Forte occupation prévue (${avgOccupancy}%). Recommandation: Zone C moins sollicitée.`;
+            } else if (avgOccupancy < 40) {
+                globalInsight = `✅ Faible occupation prévue (${avgOccupancy}%). Toutes les zones sont accessibles.`;
+            } else {
+                globalInsight = `📊 Occupation normale prévue (${avgOccupancy}%). Zones A et D recommandées.`;
+            }
         }
 
         return {
@@ -154,7 +169,7 @@ class PredictionEngine {
     /**
      * Predict system performance at a given TPS
      */
-    predictPerformance(targetTps) {
+    async predictPerformance(targetTps) {
         if (this.metricsHistory.length < 10) {
             return {
                 prediction: 'insufficient_data',
@@ -212,7 +227,7 @@ class PredictionEngine {
     /**
      * Analyze experiment results
      */
-    analyzeExperiment(experiment) {
+    async analyzeExperiment(experiment) {
         if (!experiment || !experiment.metrics) {
             return {
                 analysis: 'no_data',

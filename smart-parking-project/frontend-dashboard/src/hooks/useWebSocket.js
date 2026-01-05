@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { useStore } from '../store/useStore';
 
-const WS_URL = 'ws://localhost:3001';
+const WS_URL = 'ws://localhost:3003';
 
 export function useWebSocket() {
   const socketRef = useRef(null);

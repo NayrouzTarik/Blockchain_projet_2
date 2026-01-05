@@ -7,7 +7,8 @@ import {
   Github,
   MapPin,
   BarChart3,
-  Brain
+  Brain,
+  FlaskConical
 } from 'lucide-react';
 import { useStore } from '../store/useStore';
 
@@ -18,7 +19,8 @@ function Layout({ children }) {
     { to: '/', icon: Home, label: 'Dashboard' },
     { to: '/parking', icon: MapPin, label: 'Parking & EV Map' },
     { to: '/blockchain', icon: BarChart3, label: 'Analyse Blockchain' },
-    { to: '/ai-agent', icon: Brain, label: 'AI Agent' }
+    { to: '/ai-agent', icon: Brain, label: 'AI Agent' },
+    { to: '/experiments', icon: FlaskConical, label: 'Résultats Expériences' }
   ];
 
   return (

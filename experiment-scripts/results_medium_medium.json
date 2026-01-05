@@ -1,0 +1,869 @@
+{
+  "config": "medium_medium",
+  "configDetails": {
+    "batchTimeout": "2s",
+    "maxMessageCount": 50,
+    "description": "Blocs moyens, timeout moyen"
+  },
+  "startTime": "2026-01-03T12:31:02.022Z",
+  "endTime": "2026-01-03T12:32:30.091Z",
+  "durationMs": 88069,
+  "durationSec": 88.069,
+  "metrics": {
+    "overall": {
+      "count": 98,
+      "successCount": 93,
+      "failCount": 5,
+      "successRate": "94.90",
+      "avgLatency": "1129.94",
+      "minLatency": 113,
+      "maxLatency": 2144,
+      "p50Latency": 505,
+      "p95Latency": 2114,
+      "p99Latency": 2144,
+      "tps": 1.06
+    },
+    "write": {
+      "count": 48,
+      "successCount": 43,
+      "failCount": 5,
+      "successRate": "89.58",
+      "avgLatency": "1956.79",
+      "minLatency": 207,
+      "maxLatency": 2144,
+      "p50Latency": 2086,
+      "p95Latency": 2134,
+      "p99Latency": 2144,
+      "tps": 0.49
+    },
+    "read": {
+      "count": 50,
+      "successCount": 50,
+      "failCount": 0,
+      "successRate": "100.00",
+      "avgLatency": "418.84",
+      "minLatency": 113,
+      "maxLatency": 525,
+      "p50Latency": 440,
+      "p95Latency": 517,
+      "p99Latency": 525,
+      "tps": 0.57
+    }
+  },
+  "latency": {
+    "avg": 1129.94,
+    "min": 113,
+    "max": 2144,
+    "p50": 505,
+    "p95": 2114,
+    "p99": 2144
+  },
+  "errors": [
+    {
+      "txIndex": "1-reserve",
+      "type": "reserve",
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "txIndex": "1-release",
+      "type": "release",
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "txIndex": "11-reserve",
+      "type": "reserve",
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "txIndex": "11-occupy",
+      "type": "occupy",
+      "error": "La place SPOT_A_2 est déjà occupée sur la blockchain"
+    },
+    {
+      "txIndex": "11-release",
+      "type": "release",
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    }
+  ],
+  "transactions": [
+    {
+      "type": "reserve",
+      "txIndex": "0-reserve",
+      "success": true,
+      "latency": 2061,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "0-occupy",
+      "success": true,
+      "latency": 2070,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "0-release",
+      "success": true,
+      "latency": 207,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "1-reserve",
+      "success": false,
+      "latency": 20,
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "type": "occupy",
+      "txIndex": "1-occupy",
+      "success": true,
+      "latency": 2086,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "1-release",
+      "success": false,
+      "latency": 35,
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "type": "reserve",
+      "txIndex": "2-reserve",
+      "success": true,
+      "latency": 2089,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "2-occupy",
+      "success": true,
+      "latency": 2078,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "2-release",
+      "success": true,
+      "latency": 2081,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "3-reserve",
+      "success": true,
+      "latency": 2096,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "3-occupy",
+      "success": true,
+      "latency": 2085,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "3-release",
+      "success": true,
+      "latency": 2070,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "4-reserve",
+      "success": true,
+      "latency": 2070,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "4-occupy",
+      "success": true,
+      "latency": 2079,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "4-release",
+      "success": true,
+      "latency": 2080,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "5-reserve",
+      "success": true,
+      "latency": 2071,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "5-occupy",
+      "success": true,
+      "latency": 2095,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "5-release",
+      "success": true,
+      "latency": 2134,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "6-reserve",
+      "success": true,
+      "latency": 237,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "6-occupy",
+      "success": true,
+      "latency": 2086,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "6-release",
+      "success": true,
+      "latency": 2092,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "7-reserve",
+      "success": true,
+      "latency": 2091,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "7-occupy",
+      "success": true,
+      "latency": 2087,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "7-release",
+      "success": true,
+      "latency": 2072,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "8-reserve",
+      "success": true,
+      "latency": 2055,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "8-occupy",
+      "success": true,
+      "latency": 2089,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "8-release",
+      "success": true,
+      "latency": 2086,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "9-reserve",
+      "success": true,
+      "latency": 2100,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "9-occupy",
+      "success": true,
+      "latency": 2094,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "9-release",
+      "success": true,
+      "latency": 2097,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "10-reserve",
+      "success": true,
+      "latency": 2065,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "10-occupy",
+      "success": true,
+      "latency": 2099,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "10-release",
+      "success": true,
+      "latency": 216,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "11-reserve",
+      "success": false,
+      "latency": 25,
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "type": "occupy",
+      "txIndex": "11-occupy",
+      "success": false,
+      "latency": 15,
+      "error": "La place SPOT_A_2 est déjà occupée sur la blockchain"
+    },
+    {
+      "type": "release",
+      "txIndex": "11-release",
+      "success": false,
+      "latency": 18,
+      "error": "10 ABORTED: failed to endorse transaction, see attached details for more info"
+    },
+    {
+      "type": "reserve",
+      "txIndex": "12-reserve",
+      "success": true,
+      "latency": 2086,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "12-occupy",
+      "success": true,
+      "latency": 2134,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "12-release",
+      "success": true,
+      "latency": 2144,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "13-reserve",
+      "success": true,
+      "latency": 2072,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "13-occupy",
+      "success": true,
+      "latency": 2088,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "13-release",
+      "success": true,
+      "latency": 2117,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "14-reserve",
+      "success": true,
+      "latency": 2074,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "14-occupy",
+      "success": true,
+      "latency": 2091,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "14-release",
+      "success": true,
+      "latency": 2067,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "15-reserve",
+      "success": true,
+      "latency": 2062,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "15-occupy",
+      "success": true,
+      "latency": 2114,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "15-release",
+      "success": true,
+      "latency": 2075,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-0",
+      "success": true,
+      "latency": 113,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-1",
+      "success": true,
+      "latency": 126,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-2",
+      "success": true,
+      "latency": 398,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-3",
+      "success": true,
+      "latency": 381,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-4",
+      "success": true,
+      "latency": 424,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-5",
+      "success": true,
+      "latency": 402,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-6",
+      "success": true,
+      "latency": 277,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-7",
+      "success": true,
+      "latency": 384,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-8",
+      "success": true,
+      "latency": 298,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-9",
+      "success": true,
+      "latency": 293,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-10",
+      "success": true,
+      "latency": 433,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-11",
+      "success": true,
+      "latency": 301,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-12",
+      "success": true,
+      "latency": 436,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-13",
+      "success": true,
+      "latency": 439,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-14",
+      "success": true,
+      "latency": 371,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-15",
+      "success": true,
+      "latency": 287,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-16",
+      "success": true,
+      "latency": 383,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-17",
+      "success": true,
+      "latency": 400,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-18",
+      "success": true,
+      "latency": 424,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-19",
+      "success": true,
+      "latency": 406,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-20",
+      "success": true,
+      "latency": 247,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-21",
+      "success": true,
+      "latency": 410,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-22",
+      "success": true,
+      "latency": 424,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-23",
+      "success": true,
+      "latency": 418,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-24",
+      "success": true,
+      "latency": 440,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-25",
+      "success": true,
+      "latency": 448,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-26",
+      "success": true,
+      "latency": 443,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-27",
+      "success": true,
+      "latency": 450,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-28",
+      "success": true,
+      "latency": 457,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-29",
+      "success": true,
+      "latency": 475,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-30",
+      "success": true,
+      "latency": 360,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-31",
+      "success": true,
+      "latency": 461,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-32",
+      "success": true,
+      "latency": 452,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-33",
+      "success": true,
+      "latency": 470,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-34",
+      "success": true,
+      "latency": 478,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-35",
+      "success": true,
+      "latency": 482,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-36",
+      "success": true,
+      "latency": 515,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-37",
+      "success": true,
+      "latency": 485,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-38",
+      "success": true,
+      "latency": 505,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-39",
+      "success": true,
+      "latency": 509,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-40",
+      "success": true,
+      "latency": 488,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-41",
+      "success": true,
+      "latency": 514,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-42",
+      "success": true,
+      "latency": 517,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-43",
+      "success": true,
+      "latency": 490,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-44",
+      "success": true,
+      "latency": 519,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-45",
+      "success": true,
+      "latency": 492,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-46",
+      "success": true,
+      "latency": 525,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-47",
+      "success": true,
+      "latency": 494,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-48",
+      "success": true,
+      "latency": 497,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-49",
+      "success": true,
+      "latency": 501,
+      "error": null,
+      "status": 200
+    }
+  ]
+}

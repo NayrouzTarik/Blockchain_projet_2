@@ -1,0 +1,848 @@
+{
+  "config": "large_slow",
+  "configDetails": {
+    "batchTimeout": "5s",
+    "maxMessageCount": 100,
+    "description": "Grands blocs, timeout lent"
+  },
+  "startTime": "2026-01-03T12:48:13.854Z",
+  "endTime": "2026-01-03T12:52:06.984Z",
+  "durationMs": 233130,
+  "durationSec": 233.13,
+  "metrics": {
+    "overall": {
+      "count": 98,
+      "successCount": 98,
+      "failCount": 0,
+      "successRate": "100.00",
+      "avgLatency": "2648.76",
+      "minLatency": 150,
+      "maxLatency": 5138,
+      "p50Latency": 707,
+      "p95Latency": 5110,
+      "p99Latency": 5138,
+      "tps": 0.42
+    },
+    "write": {
+      "count": 48,
+      "successCount": 48,
+      "failCount": 0,
+      "successRate": "100.00",
+      "avgLatency": "4789.33",
+      "minLatency": 3047,
+      "maxLatency": 5138,
+      "p50Latency": 5090,
+      "p95Latency": 5116,
+      "p99Latency": 5138,
+      "tps": 0.21
+    },
+    "read": {
+      "count": 50,
+      "successCount": 50,
+      "failCount": 0,
+      "successRate": "100.00",
+      "avgLatency": "593.80",
+      "minLatency": 150,
+      "maxLatency": 707,
+      "p50Latency": 637,
+      "p95Latency": 691,
+      "p99Latency": 707,
+      "tps": 0.21
+    }
+  },
+  "latency": {
+    "avg": 2648.76,
+    "min": 150,
+    "max": 5138,
+    "p50": 707,
+    "p95": 5110,
+    "p99": 5138
+  },
+  "errors": [],
+  "transactions": [
+    {
+      "type": "reserve",
+      "txIndex": "0-reserve",
+      "success": true,
+      "latency": 5116,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "0-occupy",
+      "success": true,
+      "latency": 5104,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "0-release",
+      "success": true,
+      "latency": 3189,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "1-reserve",
+      "success": true,
+      "latency": 5080,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "1-occupy",
+      "success": true,
+      "latency": 5104,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "1-release",
+      "success": true,
+      "latency": 5138,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "2-reserve",
+      "success": true,
+      "latency": 5122,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "2-occupy",
+      "success": true,
+      "latency": 5105,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "2-release",
+      "success": true,
+      "latency": 3047,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "3-reserve",
+      "success": true,
+      "latency": 5072,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "3-occupy",
+      "success": true,
+      "latency": 5090,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "3-release",
+      "success": true,
+      "latency": 5098,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "4-reserve",
+      "success": true,
+      "latency": 5099,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "4-occupy",
+      "success": true,
+      "latency": 3249,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "4-release",
+      "success": true,
+      "latency": 5104,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "5-reserve",
+      "success": true,
+      "latency": 5073,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "5-occupy",
+      "success": true,
+      "latency": 5109,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "5-release",
+      "success": true,
+      "latency": 5106,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "6-reserve",
+      "success": true,
+      "latency": 5104,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "6-occupy",
+      "success": true,
+      "latency": 3241,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "6-release",
+      "success": true,
+      "latency": 5103,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "7-reserve",
+      "success": true,
+      "latency": 5081,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "7-occupy",
+      "success": true,
+      "latency": 5088,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "7-release",
+      "success": true,
+      "latency": 5095,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "8-reserve",
+      "success": true,
+      "latency": 5089,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "8-occupy",
+      "success": true,
+      "latency": 3177,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "8-release",
+      "success": true,
+      "latency": 5094,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "9-reserve",
+      "success": true,
+      "latency": 5081,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "9-occupy",
+      "success": true,
+      "latency": 5097,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "9-release",
+      "success": true,
+      "latency": 5111,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "10-reserve",
+      "success": true,
+      "latency": 5085,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "10-occupy",
+      "success": true,
+      "latency": 3174,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "10-release",
+      "success": true,
+      "latency": 5086,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "11-reserve",
+      "success": true,
+      "latency": 5078,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "11-occupy",
+      "success": true,
+      "latency": 5098,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "11-release",
+      "success": true,
+      "latency": 5083,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "12-reserve",
+      "success": true,
+      "latency": 5068,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "12-occupy",
+      "success": true,
+      "latency": 3164,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "12-release",
+      "success": true,
+      "latency": 5092,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "13-reserve",
+      "success": true,
+      "latency": 5065,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "13-occupy",
+      "success": true,
+      "latency": 5110,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "13-release",
+      "success": true,
+      "latency": 5088,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "14-reserve",
+      "success": true,
+      "latency": 5083,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "14-occupy",
+      "success": true,
+      "latency": 3864,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "14-release",
+      "success": true,
+      "latency": 5106,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "reserve",
+      "txIndex": "15-reserve",
+      "success": true,
+      "latency": 5081,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "occupy",
+      "txIndex": "15-occupy",
+      "success": true,
+      "latency": 5096,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "release",
+      "txIndex": "15-release",
+      "success": true,
+      "latency": 5101,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-0",
+      "success": true,
+      "latency": 150,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-1",
+      "success": true,
+      "latency": 446,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-2",
+      "success": true,
+      "latency": 457,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-3",
+      "success": true,
+      "latency": 452,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-4",
+      "success": true,
+      "latency": 650,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-5",
+      "success": true,
+      "latency": 548,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-6",
+      "success": true,
+      "latency": 552,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-7",
+      "success": true,
+      "latency": 400,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-8",
+      "success": true,
+      "latency": 365,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-9",
+      "success": true,
+      "latency": 583,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-10",
+      "success": true,
+      "latency": 407,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-11",
+      "success": true,
+      "latency": 638,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-12",
+      "success": true,
+      "latency": 652,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-13",
+      "success": true,
+      "latency": 707,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-14",
+      "success": true,
+      "latency": 662,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-15",
+      "success": true,
+      "latency": 655,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-16",
+      "success": true,
+      "latency": 627,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-17",
+      "success": true,
+      "latency": 623,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-18",
+      "success": true,
+      "latency": 656,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-19",
+      "success": true,
+      "latency": 595,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-20",
+      "success": true,
+      "latency": 382,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-21",
+      "success": true,
+      "latency": 680,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-22",
+      "success": true,
+      "latency": 691,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-23",
+      "success": true,
+      "latency": 615,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-24",
+      "success": true,
+      "latency": 586,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-25",
+      "success": true,
+      "latency": 612,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-26",
+      "success": true,
+      "latency": 583,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-27",
+      "success": true,
+      "latency": 601,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-28",
+      "success": true,
+      "latency": 626,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-29",
+      "success": true,
+      "latency": 596,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-30",
+      "success": true,
+      "latency": 603,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-31",
+      "success": true,
+      "latency": 591,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-32",
+      "success": true,
+      "latency": 446,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-33",
+      "success": true,
+      "latency": 637,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-34",
+      "success": true,
+      "latency": 556,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-35",
+      "success": true,
+      "latency": 656,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-36",
+      "success": true,
+      "latency": 666,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-37",
+      "success": true,
+      "latency": 658,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-38",
+      "success": true,
+      "latency": 676,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-39",
+      "success": true,
+      "latency": 672,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-40",
+      "success": true,
+      "latency": 679,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-41",
+      "success": true,
+      "latency": 676,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-42",
+      "success": true,
+      "latency": 694,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-43",
+      "success": true,
+      "latency": 648,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-44",
+      "success": true,
+      "latency": 657,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-45",
+      "success": true,
+      "latency": 683,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-46",
+      "success": true,
+      "latency": 685,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-47",
+      "success": true,
+      "latency": 660,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-48",
+      "success": true,
+      "latency": 663,
+      "error": null,
+      "status": 200
+    },
+    {
+      "type": "getSpots",
+      "txIndex": "concurrent-49",
+      "success": true,
+      "latency": 687,
+      "error": null,
+      "status": 200
+    }
+  ]
+}

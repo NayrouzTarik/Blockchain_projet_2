@@ -17,8 +17,8 @@ class ChargingContract extends Contract {
                 status: 'AVAILABLE', // AVAILABLE, IN_USE, MAINTENANCE, OFFLINE
                 type: i <= 4 ? 'ULTRA_FAST' : (i <= 8 ? 'FAST' : 'SLOW'),
                 location: {
-                    latitude: 35.7595 + (Math.random() * 0.01 - 0.005),
-                    longitude: -5.8340 + (Math.random() * 0.01 - 0.005),
+                    latitude: 35.7595 + (i * 0.001),
+                    longitude: -5.8340 + (i * 0.001),
                     address: `Centre Ville, Tangier - Station A${i}`
                 },
                 power: i <= 4 ? 150 : (i <= 8 ? 50 : 22), // kW
@@ -30,8 +30,8 @@ class ChargingContract extends Contract {
                 totalRevenue: 0,
                 sessionsCount: 0,
                 features: ['payment_terminal', 'mobile_app', 'rfid_card'],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
+                createdAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString(),
+                updatedAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
             });
         }
 
@@ -43,8 +43,8 @@ class ChargingContract extends Contract {
                 status: 'AVAILABLE',
                 type: i <= 5 ? 'FAST' : 'SLOW',
                 location: {
-                    latitude: 35.7725 + (Math.random() * 0.01 - 0.005),
-                    longitude: -5.8115 + (Math.random() * 0.01 - 0.005),
+                    latitude: 35.7725 + (i * 0.001),
+                    longitude: -5.8115 + (i * 0.001),
                     address: `Port de Tanger, Tangier - Station B${i}`
                 },
                 power: i <= 5 ? 50 : 22,
@@ -56,8 +56,8 @@ class ChargingContract extends Contract {
                 totalRevenue: 0,
                 sessionsCount: 0,
                 features: ['mobile_app', 'covered'],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
+                createdAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString(),
+                updatedAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
             });
         }
 
@@ -69,8 +69,8 @@ class ChargingContract extends Contract {
                 status: 'AVAILABLE',
                 type: i <= 3 ? 'FAST' : 'SLOW',
                 location: {
-                    latitude: 35.7545 + (Math.random() * 0.01 - 0.005),
-                    longitude: -5.8480 + (Math.random() * 0.01 - 0.005),
+                    latitude: 35.7545 + (i * 0.001),
+                    longitude: -5.8480 + (i * 0.001),
                     address: `Quartier Universitaire, Tangier - Station C${i}`
                 },
                 power: i <= 3 ? 50 : 22,
@@ -82,8 +82,8 @@ class ChargingContract extends Contract {
                 totalRevenue: 0,
                 sessionsCount: 0,
                 features: ['mobile_app'],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
+                createdAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString(),
+                updatedAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
             });
         }
 
@@ -95,8 +95,8 @@ class ChargingContract extends Contract {
                 status: 'AVAILABLE',
                 type: i <= 6 ? 'FAST' : 'SLOW',
                 location: {
-                    latitude: 35.7395 + (Math.random() * 0.01 - 0.005),
-                    longitude: -5.8620 + (Math.random() * 0.01 - 0.005),
+                    latitude: 35.7395 + (i * 0.001),
+                    longitude: -5.8620 + (i * 0.001),
                     address: `Zone Industrielle, Tangier - Station D${i}`
                 },
                 power: i <= 6 ? 50 : 22,
@@ -108,8 +108,8 @@ class ChargingContract extends Contract {
                 totalRevenue: 0,
                 sessionsCount: 0,
                 features: ['mobile_app', 'fleet_discounts'],
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
+                createdAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString(),
+                updatedAt: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
             });
         }
 
@@ -128,7 +128,7 @@ class ChargingContract extends Contract {
                 C: { total: 13, available: 13, inUse: 0, ultraFast: 0, fast: 3, slow: 10, totalEnergy: 0, revenue: 0 },
                 D: { total: 12, available: 12, inUse: 0, ultraFast: 0, fast: 6, slow: 6, totalEnergy: 0, revenue: 0 }
             },
-            lastUpdated: new Date().toISOString()
+            lastUpdated: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
         };
         await ctx.stub.putState('CHARGING_STATS', Buffer.from(JSON.stringify(chargingStats)));
 
@@ -159,8 +159,8 @@ class ChargingContract extends Contract {
             throw new Error(`Station ${stationId} is not available. Current status: ${station.status}`);
         }
 
-        const sessionId = `CHARGE_${userId}_${stationId}_${Date.now()}`;
-        const now = new Date();
+        const sessionId = `CHARGE_${userId}_${stationId}_${ctx.stub.getTxID()}`;
+        const now = new Date(ctx.stub.getTxTimestamp().seconds.low * 1000);
 
         // Calculate estimated duration based on power and target kWh
         const estimatedDurationMinutes = Math.ceil((parseFloat(targetKwh) / station.power) * 60);
@@ -202,8 +202,8 @@ class ChargingContract extends Contract {
         await ctx.stub.putState(stationId, Buffer.from(JSON.stringify(station)));
         await ctx.stub.putState(sessionId, Buffer.from(JSON.stringify(session)));
 
-        // Update zone stats
-        await this._updateChargingStats(ctx, station.zone, 'started');
+        // NOTE: Zone stats are now calculated on-demand to avoid MVCC conflicts
+        // await this._updateChargingStats(ctx, station.zone, 'started');
 
         // Emit event
         ctx.stub.setEvent('ChargingStarted', Buffer.from(JSON.stringify({
@@ -236,7 +236,7 @@ class ChargingContract extends Contract {
         }
 
         const station = await this._getStation(ctx, session.stationId);
-        const now = new Date();
+        const now = new Date(ctx.stub.getTxTimestamp().seconds.low * 1000);
         const startTime = new Date(session.startTime);
         const durationMs = now - startTime;
         const durationMinutes = Math.ceil(durationMs / 60000);
@@ -268,8 +268,8 @@ class ChargingContract extends Contract {
         await ctx.stub.putState(sessionId, Buffer.from(JSON.stringify(session)));
         await ctx.stub.putState(session.stationId, Buffer.from(JSON.stringify(station)));
 
-        // Update zone stats
-        await this._updateChargingStats(ctx, station.zone, 'completed', actualKwh, actualCost);
+        // NOTE: Zone stats are now calculated on-demand to avoid MVCC conflicts
+        // await this._updateChargingStats(ctx, station.zone, 'completed', actualKwh, actualCost);
 
         // Emit event
         ctx.stub.setEvent('ChargingStopped', Buffer.from(JSON.stringify({
@@ -349,7 +349,7 @@ class ChargingContract extends Contract {
 
         // If session is active, calculate current kWh based on elapsed time
         if (session.status === 'ACTIVE') {
-            const now = new Date();
+            const now = new Date(ctx.stub.getTxTimestamp().seconds.low * 1000);
             const startTime = new Date(session.startTime);
             const elapsedMinutes = (now - startTime) / 60000;
             const elapsedHours = elapsedMinutes / 60;
@@ -411,7 +411,7 @@ class ChargingContract extends Contract {
         
         const oldStatus = station.status;
         station.status = newStatus;
-        station.updatedAt = new Date().toISOString();
+        station.updatedAt = new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString();
 
         if (!station.maintenanceHistory) {
             station.maintenanceHistory = [];
@@ -421,7 +421,7 @@ class ChargingContract extends Contract {
             oldStatus,
             newStatus,
             reason,
-            timestamp: new Date().toISOString()
+            timestamp: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
         });
 
         await ctx.stub.putState(stationId, Buffer.from(JSON.stringify(station)));
@@ -435,7 +435,7 @@ class ChargingContract extends Contract {
         
         const oldPrice = station.pricePerKwh;
         station.pricePerKwh = parseFloat(newPricePerKwh);
-        station.updatedAt = new Date().toISOString();
+        station.updatedAt = new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString();
 
         if (!station.priceHistory) {
             station.priceHistory = [];
@@ -445,7 +445,7 @@ class ChargingContract extends Contract {
             oldPrice,
             newPrice: newPricePerKwh,
             reason,
-            timestamp: new Date().toISOString()
+            timestamp: new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString()
         });
 
         await ctx.stub.putState(stationId, Buffer.from(JSON.stringify(station)));
@@ -480,7 +480,7 @@ class ChargingContract extends Contract {
             stats.zones[zone].revenue += revenue;
         }
 
-        stats.lastUpdated = new Date().toISOString();
+        stats.lastUpdated = new Date(ctx.stub.getTxTimestamp().seconds.low * 1000).toISOString();
         await ctx.stub.putState('CHARGING_STATS', Buffer.from(JSON.stringify(stats)));
     }
 

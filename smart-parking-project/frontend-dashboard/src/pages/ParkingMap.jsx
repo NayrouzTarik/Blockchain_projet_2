@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Car,
   Zap,
@@ -16,8 +16,17 @@ import {
   TrendingDown
 } from 'lucide-react';
 import aiService from '../services/aiService';
+import { useStore } from '../store/useStore';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+
+// Helper: Convert spot ID (B09) to charging station ID (STATION_B_9)
+const spotIdToStationId = (spotId) => {
+  // Extract zone letter and number: B09 -> zone=B, num=9
+  const zone = spotId.charAt(0);
+  const num = parseInt(spotId.substring(1), 10);
+  return `STATION_${zone}_${num}`;
+};
 
 // Générer les places de parking (100 places: 4 zones x 25)
 const generateSpots = () => {
@@ -38,6 +47,23 @@ const generateSpots = () => {
     }
   });
   return spots;
+};
+
+// Load spots from localStorage or generate fresh
+const loadSpotsFromStorage = () => {
+  try {
+    const saved = localStorage.getItem('parkingSpots');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      // Validate structure
+      if (Array.isArray(parsed) && parsed.length === 100) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to load spots from storage:', e);
+  }
+  return generateSpots();
 };
 
 // Composant Place de Parking
@@ -80,27 +106,77 @@ function ParkingSpot({ spot, onHover, onLeave, onClick, isSelected }) {
   );
 }
 
-// Composant Tooltip
+// Composant Tooltip - Improved with better positioning and cost calculation
 function SpotTooltip({ spot, position }) {
+  // Force re-render every second to update duration and costs in real-time
+  const [, forceUpdate] = React.useState(0);
+  React.useEffect(() => {
+    if (!spot || spot.status !== 'occupied') return;
+    const interval = setInterval(() => forceUpdate(n => n + 1), 1000);
+    return () => clearInterval(interval);
+  }, [spot]);
+
   if (!spot) return null;
 
   const formatDuration = (ms) => {
+    if (!ms || ms <= 0) return '0 min';
     const mins = Math.floor(ms / 60000);
-    return `${mins} min`;
+    if (mins < 60) return `${mins} min`;
+    const hours = Math.floor(mins / 60);
+    const remainMins = mins % 60;
+    return `${hours}h ${remainMins}min`;
   };
 
-  const formatCost = (mins, isEV) => {
-    const rate = isEV ? 0.35 : 0.05; // €/min pour EV charging vs parking
-    return (mins * rate).toFixed(2);
+  // Calculate costs in MAD (Moroccan Dirham)
+  // Parking rates per zone (MAD/hour): A=15, B=10, C=8, D=5
+  // EV charging: ~2 MAD/kWh, average power ~7kW
+  const calculateCosts = (spot, durationMins) => {
+    const zone = spot.zone || spot.id?.charAt(0) || 'A';
+    const parkingRates = { A: 15, B: 10, C: 8, D: 5 };
+    const baseRate = parkingRates[zone] || 10; // MAD per hour
+    
+    // Parking cost (minimum 1 minute = some cost)
+    const parkingCost = Math.max(0, (durationMins / 60) * baseRate);
+    
+    // EV violation penalty (2x if normal car on EV spot)
+    const evPenalty = spot.evViolation ? parkingCost : 0;
+    
+    // Mal garé penalty (3x base)
+    const malGarePenalty = spot.violation?.includes('Mal garé') ? parkingCost * 2 : 0;
+    
+    // Charging cost (active charging or accumulated from previous sessions)
+    let chargingCost = spot.chargingCostAccumulated || 0;
+    let energyKwh = spot.chargedEnergy || 0;
+    
+    // Add current charging session if active
+    if (spot.isCharging && spot.chargeStartTime) {
+      const chargeDurationMins = (Date.now() - spot.chargeStartTime) / 60000;
+      // Average charging power ~7kW for standard charger
+      const chargingPower = 7; // kW
+      const currentEnergy = (chargeDurationMins / 60) * chargingPower;
+      energyKwh += currentEnergy;
+      const pricePerKwh = 2; // MAD/kWh
+      chargingCost += currentEnergy * pricePerKwh;
+    }
+    
+    const totalCost = parkingCost + evPenalty + malGarePenalty + chargingCost;
+    
+    return { parkingCost, evPenalty, malGarePenalty, chargingCost, energyKwh, totalCost };
   };
 
-  const duration = spot.arrivalTime ? Date.now() - spot.arrivalTime : 0;
+  // Calculate duration - use current time for real-time updates
+  const now = Date.now();
+  const duration = spot.arrivalTime ? now - spot.arrivalTime : 0;
   const durationMins = Math.floor(duration / 60000);
+  const costs = spot.status === 'occupied' ? calculateCosts(spot, durationMins) : null;
 
   return (
     <div
-      className="absolute z-50 bg-slate-800 border border-slate-600 rounded-lg p-4 shadow-xl min-w-64"
-      style={{ left: position.x + 20, top: position.y - 10 }}
+      className="absolute z-50 bg-slate-800 border border-slate-600 rounded-lg p-4 shadow-xl min-w-72 pointer-events-none"
+      style={{ 
+        left: Math.min(position.x + 20, window.innerWidth - 350), 
+        top: Math.max(position.y - 10, 10) 
+      }}
     >
       <div className="flex items-center justify-between mb-3">
         <span className="font-bold text-white text-lg">{spot.id}</span>
@@ -115,7 +191,7 @@ function SpotTooltip({ spot, position }) {
 
       <div className="space-y-2 text-sm">
         <div className="flex items-center gap-2 text-slate-300">
-          <span className="text-slate-500">Type:</span>
+          <span className="text-slate-500">Type place:</span>
           {spot.isEV ? (
             <span className="flex items-center gap-1"><Zap className="w-4 h-4 text-yellow-400" /> Borne EV</span>
           ) : (
@@ -127,24 +203,46 @@ function SpotTooltip({ spot, position }) {
           <>
             <div className="flex items-center gap-2 text-slate-300">
               <span className="text-slate-500">Véhicule:</span>
-              <span>{spot.vehicle.type === 'ev' ? '🚙 EV' : '🚗 Normal'} - {spot.vehicle.id}</span>
+              <span>{spot.vehicle.type === 'ev' ? '🚙 EV' : '🚗 Normal'}</span>
             </div>
             <div className="flex items-center gap-2 text-slate-300">
               <Clock className="w-4 h-4 text-slate-500" />
-              <span>Arrivée: {new Date(spot.arrivalTime).toLocaleTimeString('fr-FR')}</span>
+              <span>Arrivée: {spot.arrivalTime ? new Date(spot.arrivalTime).toLocaleTimeString('fr-FR') : '--:--'}</span>
             </div>
             <div className="flex items-center gap-2 text-slate-300">
               <Clock className="w-4 h-4 text-slate-500" />
               <span>Durée: {formatDuration(duration)}</span>
             </div>
-            <div className="flex items-center gap-2 text-slate-300">
-              <DollarSign className="w-4 h-4 text-slate-500" />
-              <span>Coût: {formatCost(durationMins, spot.isCharging)} €</span>
-            </div>
-            {spot.isCharging && (
-              <div className="flex items-center gap-2 text-cyan-400">
-                <Zap className="w-4 h-4" />
-                <span>Énergie: {((duration / 60000) * 0.5).toFixed(1)} kWh</span>
+            
+            {/* Cost breakdown */}
+            {costs && (
+              <div className="mt-2 pt-2 border-t border-slate-700 space-y-1">
+                <div className="flex justify-between text-slate-300">
+                  <span>Parking:</span>
+                  <span>{costs.parkingCost.toFixed(2)} MAD</span>
+                </div>
+                {(spot.isCharging || costs.chargingCost > 0) && (
+                  <div className="flex justify-between text-cyan-400">
+                    <span>⚡ Charge ({costs.energyKwh.toFixed(1)} kWh){spot.isCharging ? '' : ' ✓'}:</span>
+                    <span>{costs.chargingCost.toFixed(2)} MAD</span>
+                  </div>
+                )}
+                {costs.evPenalty > 0 && (
+                  <div className="flex justify-between text-yellow-400">
+                    <span>⚠️ Pénalité EV:</span>
+                    <span>+{costs.evPenalty.toFixed(2)} MAD</span>
+                  </div>
+                )}
+                {costs.malGarePenalty > 0 && (
+                  <div className="flex justify-between text-orange-400">
+                    <span>⚠️ Pénalité Mal Garé:</span>
+                    <span>+{costs.malGarePenalty.toFixed(2)} MAD</span>
+                  </div>
+                )}
+                <div className="flex justify-between font-bold text-white pt-1 border-t border-slate-600">
+                  <span>Total:</span>
+                  <span>{costs.totalCost.toFixed(2)} MAD</span>
+                </div>
               </div>
             )}
           </>
@@ -162,7 +260,7 @@ function SpotTooltip({ spot, position }) {
             spot.txStatus === 'confirmed' ? 'text-green-400' : 'text-yellow-400'
           }`}>
             {spot.txStatus === 'confirmed' ? <CheckCircle className="w-4 h-4" /> : <Clock className="w-4 h-4 animate-spin" />}
-            <span>TX: {spot.txStatus === 'confirmed' ? `Confirmé (Block ${spot.blockNumber})` : 'En attente...'}</span>
+            <span>TX: {spot.txStatus === 'confirmed' ? `Confirmé` : 'En attente...'}</span>
           </div>
         )}
       </div>
@@ -171,7 +269,7 @@ function SpotTooltip({ spot, position }) {
 }
 
 export default function ParkingMap() {
-  const [spots, setSpots] = useState(generateSpots());
+  const [spots, setSpotsLocal] = useState(loadSpotsFromStorage());
   const [hoveredSpot, setHoveredSpot] = useState(null);
   const [selectedSpot, setSelectedSpot] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
@@ -179,7 +277,31 @@ export default function ParkingMap() {
   const [vehicleType, setVehicleType] = useState('normal'); // 'normal' ou 'ev'
   const [aiPredictions, setAiPredictions] = useState({});
   const [aiRecommendation, setAiRecommendation] = useState(null);
+  const [aiError, setAiError] = useState(null);
   const containerRef = useRef(null);
+  
+  // Get store functions for global state sync
+  const { setParkingSpots } = useStore();
+  
+  // Wrapper function to update both local and global state + persist to localStorage
+  const setSpots = useCallback((updater) => {
+    setSpotsLocal(prev => {
+      const newSpots = typeof updater === 'function' ? updater(prev) : updater;
+      setParkingSpots(newSpots); // Sync to global store for Dashboard
+      // Persist to localStorage
+      try {
+        localStorage.setItem('parkingSpots', JSON.stringify(newSpots));
+      } catch (e) {
+        console.warn('Failed to save spots to storage:', e);
+      }
+      return newSpots;
+    });
+  }, [setParkingSpots]);
+  
+  // Initial sync to global store
+  useEffect(() => {
+    setParkingSpots(spots);
+  }, []);
 
   // Fetch AI predictions for zones
   useEffect(() => {
@@ -187,7 +309,6 @@ export default function ParkingMap() {
       try {
         // Get all predictions at once
         const allPredictions = await aiService.getParkingPredictions('all');
-        
         if (allPredictions?.data?.predictions) {
           const predictions = {};
           allPredictions.data.predictions.forEach(pred => {
@@ -195,27 +316,16 @@ export default function ParkingMap() {
           });
           setAiPredictions(predictions);
         } else {
-          // Generate mock predictions if AI not available
-          const mockData = aiService.generateMockPredictions(spots);
-          const predictions = {};
-          mockData.predictions.forEach(pred => {
-            predictions[pred.zone] = pred;
-          });
-          setAiPredictions(predictions);
+          throw new Error('Aucune prédiction AI disponible');
         }
-        
         // Get parking recommendation
         const rec = await aiService.getParkingRecommendations();
         if (rec?.data) setAiRecommendation(rec.data);
       } catch (error) {
         console.error('Error fetching AI predictions:', error);
-        // Use mock predictions on error
-        const mockData = aiService.generateMockPredictions(spots);
-        const predictions = {};
-        mockData.predictions.forEach(pred => {
-          predictions[pred.zone] = pred;
-        });
-        setAiPredictions(predictions);
+        setAiPredictions({});
+        setAiRecommendation(null);
+        setAiError('Erreur AI Agent: ' + (error.message || error));
       }
     };
 
@@ -235,9 +345,12 @@ export default function ParkingMap() {
           const apiSpots = Array.isArray(data.data) ? data.data : 
                           Array.isArray(data) ? data : [];
           
-          // IMPORTANT: Reset all spots to available first, then update from API
-          // This ensures that when ledger is reset, spots are properly cleared
+          // IMPORTANT: Merge API data with local state to preserve local-only fields
+          // like isCharging, canCharge, chargeStartTime, vehicle.type (when set locally)
           setSpots(prev => {
+            // Create a map of previous spots for quick lookup
+            const prevSpotMap = new Map(prev.map(s => [s.id, s]));
+            
             // Start with fresh spots (all available)
             const newSpots = generateSpots();
             
@@ -253,29 +366,52 @@ export default function ParkingMap() {
                 }
               }
                 
-                const idx = newSpots.findIndex(s => s.id === frontendId);
-                if (idx !== -1) {
-                  // Map chaincode status to frontend status
-                  let status = 'available';
-                  if (apiSpot.status === 'OCCUPIED' || apiSpot.status === 'OCCUPE') status = 'occupied';
-                  else if (apiSpot.status === 'RESERVED' || apiSpot.status === 'RESERVE') status = 'reserved';
-                  else if (apiSpot.status === 'MAL_GARE') status = 'occupied';
+              const idx = newSpots.findIndex(s => s.id === frontendId);
+              if (idx !== -1) {
+                // Get previous local state for this spot
+                const prevSpot = prevSpotMap.get(frontendId);
+                
+                // Map chaincode status to frontend status
+                let status = 'available';
+                if (apiSpot.status === 'OCCUPIED' || apiSpot.status === 'OCCUPE') status = 'occupied';
+                else if (apiSpot.status === 'RESERVED' || apiSpot.status === 'RESERVE') status = 'reserved';
+                else if (apiSpot.status === 'MAL_GARE') status = 'occupied';
+                
+                // Only update if not available (to show occupied/reserved spots)
+                if (status !== 'available') {
+                  // Determine vehicle type: prefer local state, then API, then default
+                  const vehicleType = prevSpot?.vehicle?.type || apiSpot.vehicleType || 'normal';
+                  const vehicleId = apiSpot.vehicleId || prevSpot?.vehicle?.id;
                   
-                  // Only update if not available (to show occupied/reserved spots)
-                  if (status !== 'available') {
-                    newSpots[idx] = { 
-                      ...newSpots[idx], 
-                      status,
-                      vehicleId: apiSpot.vehicleId,
-                      vehicle: apiSpot.vehicleId ? { id: apiSpot.vehicleId, type: apiSpot.vehicleType || 'normal' } : null,
-                      arrivalTime: apiSpot.arrivalTime || Date.now(),
-                      violation: apiSpot.status === 'MAL_GARE' ? 'Mal garé' : null
-                    };
-                  }
+                  // Preserve local charging state
+                  const isCharging = prevSpot?.isCharging || false;
+                  const canCharge = vehicleType === 'ev' && newSpots[idx].isEV;
+                  const chargeStartTime = prevSpot?.chargeStartTime || null;
+                  
+                  newSpots[idx] = { 
+                    ...newSpots[idx], 
+                    status,
+                    vehicleId,
+                    vehicle: vehicleId ? { id: vehicleId, type: vehicleType } : null,
+                    arrivalTime: prevSpot?.arrivalTime || apiSpot.arrivalTime || Date.now(),
+                    violation: apiSpot.status === 'MAL_GARE' ? 'Mal garé' : (prevSpot?.violation || null),
+                    evViolation: prevSpot?.evViolation || (vehicleType !== 'ev' && newSpots[idx].isEV),
+                    // Preserve local-only fields
+                    isCharging,
+                    canCharge,
+                    chargeStartTime,
+                    // Preserve accumulated charging data
+                    chargedEnergy: prevSpot?.chargedEnergy || 0,
+                    chargingCostAccumulated: prevSpot?.chargingCostAccumulated || 0,
+                    priceMultiplier: prevSpot?.priceMultiplier || 1,
+                    txStatus: prevSpot?.txStatus || null,
+                    blockNumber: prevSpot?.blockNumber || null
+                  };
                 }
-              });
-              return newSpots;
+              }
             });
+            return newSpots;
+          });
         }
       } catch (error) {
         console.error('Error fetching spots:', error);
@@ -292,12 +428,27 @@ export default function ParkingMap() {
     setLogs(prev => [...prev.slice(-50), { time, message, type }]);
   };
 
+  // Hover handling with delay to prevent tooltip flickering
+  const hoverTimeoutRef = useRef(null);
+  
   const handleHover = (spot, e) => {
+    // Clear any pending hide timeout
+    if (hoverTimeoutRef.current) {
+      clearTimeout(hoverTimeoutRef.current);
+      hoverTimeoutRef.current = null;
+    }
     setHoveredSpot(spot);
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
       setTooltipPos({ x: e?.clientX - rect.left || 0, y: e?.clientY - rect.top || 0 });
     }
+  };
+  
+  const handleHoverLeave = () => {
+    // Delay hiding the tooltip to allow reading
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredSpot(null);
+    }, 300); // 300ms delay before hiding
   };
 
   // Actions blockchain
@@ -322,19 +473,15 @@ export default function ParkingMap() {
       
       if (res.ok) {
         addLog(`✅ Réservation ${selectedSpot.id} -> CONFIRMED (Block ${data.data?.blockNumber || '?'})`, 'success');
-        setSpots(prev => prev.map(s => 
-          s.id === selectedSpot.id 
-            ? { ...s, status: 'reserved', txStatus: 'confirmed', blockNumber: data.data?.blockNumber }
-            : s
-        ));
+        const updatedSpot = { ...selectedSpot, status: 'reserved', txStatus: 'confirmed', blockNumber: data.data?.blockNumber };
+        setSpots(prev => prev.map(s => s.id === selectedSpot.id ? updatedSpot : s));
+        setSelectedSpot(updatedSpot);
       } else {
         addLog(`❌ Échec réservation: ${data.error}`, 'error');
       }
     } catch (error) {
       addLog(`❌ Erreur: ${error.message}`, 'error');
     }
-    
-    setSelectedSpot(null);
   };
 
   const handleArrive = async () => {
@@ -361,9 +508,12 @@ export default function ParkingMap() {
       const data = await res.json();
       
       if (res.ok) {
-        const isCharging = vehicleType === 'ev' && selectedSpot.isEV;
+        // EV charging is now MANUAL - user must click "Démarrer Charge" button
+        // canCharge = true if EV vehicle on EV spot (eligible for charging, but not auto-started)
+        const canCharge = vehicleType === 'ev' && selectedSpot.isEV;
         
         // Check EV violation from blockchain response
+        // Non-EV car on EV spot = parking allowed but with penalty
         const evViolation = data.data?.evViolation || (vehicleType !== 'ev' && selectedSpot.isEV);
         const priceMultiplier = data.data?.priceMultiplier || 1;
         const violation = evViolation ? `Véhicule non-EV sur borne EV - Pénalité x${priceMultiplier}` : null;
@@ -371,47 +521,44 @@ export default function ParkingMap() {
         addLog(`✅ Arrivée ${vehicleId} sur ${selectedSpot.id} -> CONFIRMED (Block ${data.data?.blockNumber || '?'})`, 'success');
         
         if (evViolation) {
-          addLog(`⚠️ INFRACTION EV: Véhicule ${vehicleType.toUpperCase()} sur place EV - Pénalité x${priceMultiplier} appliquée!`, 'warning');
+          // Normal car on EV spot - parking only with penalty
+          addLog(`⚠️ INFRACTION EV: Véhicule ${vehicleType.toUpperCase()} sur place EV - Pénalité x${priceMultiplier} appliquée! (Parking uniquement)`, 'warning');
+        } else if (canCharge) {
+          // EV car on EV spot - can optionally charge
+          addLog(`⚡ Véhicule EV sur borne EV - Charge disponible (cliquez "Démarrer Charge" si souhaité)`, 'info');
         }
         
-        if (isCharging) {
-          // Start charging
-          await fetch(`${API_URL}/charging/start`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              stationId: selectedSpot.id,
-              vehicleId,
-              targetKwh: 30
-            })
-          });
-          addLog(`⚡ Début de charge pour ${vehicleId}`, 'info');
-        }
+        // NO auto-charge - isCharging starts as false
+        // User must manually click "Démarrer Charge" to start charging session
+        // Update spots state
+        const updatedSpotData = { 
+          ...selectedSpot,
+          status: 'occupied', 
+          vehicle: { id: vehicleId, type: vehicleType },
+          arrivalTime: Date.now(),
+          isCharging: false, // Always false on arrival - user must start charge manually
+          canCharge, // New flag: true if EV vehicle on EV spot
+          violation,
+          evViolation,
+          priceMultiplier,
+          txStatus: 'confirmed',
+          blockNumber: data.data?.blockNumber
+        };
         
         setSpots(prev => prev.map(s => 
-          s.id === selectedSpot.id 
-            ? { 
-                ...s, 
-                status: 'occupied', 
-                vehicle: { id: vehicleId, type: vehicleType },
-                arrivalTime: Date.now(),
-                isCharging,
-                violation,
-                evViolation,
-                priceMultiplier,
-                txStatus: 'confirmed',
-                blockNumber: data.data?.blockNumber
-              }
-            : s
+          s.id === selectedSpot.id ? updatedSpotData : s
         ));
+        
+        // Keep selectedSpot in sync with the update
+        setSelectedSpot(updatedSpotData);
       } else {
         addLog(`❌ Échec: ${data.error}`, 'error');
+        setSelectedSpot(null);
       }
     } catch (error) {
       addLog(`❌ Erreur: ${error.message}`, 'error');
+      setSelectedSpot(null);
     }
-    
-    setSelectedSpot(null);
   };
 
   const handleDepart = async () => {
@@ -452,19 +599,15 @@ export default function ParkingMap() {
         }
         addLog(logMsg, 'success');
         
-        setSpots(prev => prev.map(s => 
-          s.id === selectedSpot.id 
-            ? { ...s, status: 'available', vehicle: null, arrivalTime: null, isCharging: false, violation: null, txStatus: null }
-            : s
-        ));
+        const updatedSpot = { ...selectedSpot, status: 'available', vehicle: null, arrivalTime: null, isCharging: false, canCharge: false, violation: null, evViolation: false, txStatus: null };
+        setSpots(prev => prev.map(s => s.id === selectedSpot.id ? updatedSpot : s));
+        setSelectedSpot(null); // Clear after departure
       } else {
         addLog(`❌ Échec: ${data.error}`, 'error');
       }
     } catch (error) {
       addLog(`❌ Erreur: ${error.message}`, 'error');
     }
-    
-    setSelectedSpot(null);
   };
 
   // Signaler un véhicule mal garé
@@ -489,20 +632,113 @@ export default function ParkingMap() {
       
       if (res.ok) {
         addLog(`⚠️ MAL GARÉ ${selectedSpot.id} -> CONFIRMED. Pénalité x3 appliquée!`, 'warning');
-        
-        setSpots(prev => prev.map(s => 
-          s.id === selectedSpot.id 
-            ? { ...s, violation: 'Mal garé - Pénalité x3', txStatus: 'confirmed' }
-            : s
-        ));
+        const updatedSpot = { ...selectedSpot, violation: 'Mal garé - Pénalité x3', txStatus: 'confirmed' };
+        setSpots(prev => prev.map(s => s.id === selectedSpot.id ? updatedSpot : s));
+        setSelectedSpot(updatedSpot);
       } else {
         addLog(`❌ Échec: ${data.error}`, 'error');
       }
     } catch (error) {
       addLog(`❌ Erreur: ${error.message}`, 'error');
     }
+  };
+
+  // === EV CHARGING ACTIONS ===
+  
+  // Démarrer une session de charge
+  const handleStartCharge = async () => {
+    if (!selectedSpot || !selectedSpot.isEV || selectedSpot.status !== 'occupied') return;
+    if (selectedSpot.isCharging) {
+      addLog(`⚠️ Charge déjà en cours sur ${selectedSpot.id}`, 'warning');
+      return;
+    }
+    if (selectedSpot.vehicle?.type !== 'ev') {
+      addLog(`⚠️ Véhicule non-EV ne peut pas charger`, 'warning');
+      return;
+    }
     
-    setSelectedSpot(null);
+    addLog(`⚡ TX: Démarrage charge sur ${selectedSpot.id}...`, 'pending');
+    
+    // Convert spot ID (B09) to station ID (STATION_B_9)
+    const stationId = spotIdToStationId(selectedSpot.id);
+    
+    try {
+      const res = await fetch(`${API_URL}/charging/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stationId,
+          vehicleId: selectedSpot.vehicle?.id || `EV_${selectedSpot.id}`,
+          targetKwh: 30
+        })
+      });
+      
+      const data = await res.json();
+      
+      if (res.ok) {
+        addLog(`⚡ Charge démarrée sur ${selectedSpot.id} -> CONFIRMED`, 'success');
+        const updatedSpot = { ...selectedSpot, isCharging: true, chargeStartTime: Date.now(), txStatus: 'confirmed' };
+        setSpots(prev => prev.map(s => s.id === selectedSpot.id ? updatedSpot : s));
+        setSelectedSpot(updatedSpot);
+      } else {
+        addLog(`❌ Échec démarrage charge: ${data.error}`, 'error');
+      }
+    } catch (error) {
+      addLog(`❌ Erreur: ${error.message}`, 'error');
+    }
+  };
+
+  // Arrêter une session de charge
+  const handleStopCharge = async () => {
+    if (!selectedSpot || !selectedSpot.isCharging) return;
+    
+    addLog(`⚡ TX: Arrêt charge sur ${selectedSpot.id}...`, 'pending');
+    
+    // Convert spot ID (B09) to station ID (STATION_B_9)
+    const stationId = spotIdToStationId(selectedSpot.id);
+    
+    try {
+      const res = await fetch(`${API_URL}/charging/stop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          stationId
+        })
+      });
+      
+      const data = await res.json();
+      
+      if (res.ok) {
+        const session = data.data?.session || {};
+        // Calculate energy if not provided by API
+        const chargeDurationMins = selectedSpot.chargeStartTime 
+          ? (Date.now() - selectedSpot.chargeStartTime) / 60000 
+          : 0;
+        const calculatedEnergy = (chargeDurationMins / 60) * 7; // 7kW average
+        const energyDelivered = session.energyDelivered || calculatedEnergy;
+        const calculatedCost = energyDelivered * 2; // 2 MAD/kWh
+        const cost = session.totalCost || calculatedCost;
+        const duration = session.durationMinutes || Math.floor(chargeDurationMins);
+        
+        addLog(`⚡ Charge terminée sur ${selectedSpot.id} -> ${energyDelivered.toFixed(2)} kWh, ${duration}min, ${cost.toFixed(2)} MAD`, 'success');
+        
+        // Store charged energy and cost for display in tooltip
+        const updatedSpot = { 
+          ...selectedSpot, 
+          isCharging: false, 
+          chargeStartTime: null,
+          chargedEnergy: (selectedSpot.chargedEnergy || 0) + energyDelivered, // Accumulate if multiple sessions
+          chargingCostAccumulated: (selectedSpot.chargingCostAccumulated || 0) + cost,
+          txStatus: 'confirmed' 
+        };
+        setSpots(prev => prev.map(s => s.id === selectedSpot.id ? updatedSpot : s));
+        setSelectedSpot(updatedSpot);
+      } else {
+        addLog(`❌ Échec arrêt charge: ${data.error}`, 'error');
+      }
+    } catch (error) {
+      addLog(`❌ Erreur: ${error.message}`, 'error');
+    }
   };
 
   // Reset all spots
@@ -626,7 +862,7 @@ export default function ParkingMap() {
                       spot={spot}
                       isSelected={selectedSpot?.id === spot.id}
                       onHover={(s) => handleHover(s, window.event)}
-                      onLeave={() => setHoveredSpot(null)}
+                      onLeave={handleHoverLeave}
                       onClick={setSelectedSpot}
                     />
                   ))}
@@ -669,14 +905,11 @@ export default function ParkingMap() {
               const price = vehicleType === 'ev' ? prices[zone].ev : prices[zone].std;
               return { zone, available, evAvailable, total, price, occupancy: ((total - available) / total * 100).toFixed(0) };
             });
-            
             // Find best zone for current vehicle type
             const bestZone = vehicleType === 'ev' 
               ? zoneData.filter(z => z.evAvailable > 0).sort((a, b) => a.price - b.price)[0]
               : zoneData.filter(z => z.available > 0).sort((a, b) => a.price - b.price)[0];
-            
             const evOnStdWarning = vehicleType === 'ev' && bestZone && bestZone.evAvailable === 0;
-            
             return (
               <div className="space-y-3">
                 {/* Vehicle Type Indicator */}
@@ -686,7 +919,6 @@ export default function ParkingMap() {
                     {vehicleType === 'ev' ? '⚡ Électrique' : '🚗 Normal'}
                   </span>
                 </div>
-                
                 {/* Best Zone Recommendation */}
                 {bestZone ? (
                   <div className="bg-green-900/30 border border-green-500/30 rounded-lg p-3">
@@ -802,6 +1034,36 @@ export default function ParkingMap() {
                 Statut: {selectedSpot.status === 'available' ? '🟢 Libre' : 
                         selectedSpot.status === 'reserved' ? '🔵 Réservé' : '🔴 Occupé'}
               </div>
+              
+              {/* Info véhicule et charge */}
+              {selectedSpot.status === 'occupied' && selectedSpot.vehicle && (
+                <div className="mt-2 pt-2 border-t border-slate-600 text-sm">
+                  <div className="text-slate-300">
+                    🚗 {selectedSpot.vehicle.type === 'ev' ? 'Véhicule EV' : 'Véhicule Normal'}
+                  </div>
+                  
+                  {/* Charging status */}
+                  {selectedSpot.isEV && (
+                    <div className="mt-1">
+                      {selectedSpot.vehicle.type === 'ev' ? (
+                        selectedSpot.isCharging ? (
+                          <span className="text-green-400 flex items-center gap-1">
+                            <Zap className="w-3 h-3" /> Charge en cours...
+                          </span>
+                        ) : (
+                          <span className="text-cyan-400 flex items-center gap-1">
+                            <Zap className="w-3 h-3" /> Charge disponible
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-yellow-400 flex items-center gap-1">
+                          ⚠️ Non-EV - Parking uniquement (pénalité)
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -838,6 +1100,46 @@ export default function ParkingMap() {
             >
               <AlertTriangle className="w-5 h-5" /> Signaler Mal Garé
             </button>
+            
+            {/* Séparateur EV Charging */}
+            <div className="border-t border-slate-600 my-3 pt-2">
+              <p className="text-sm text-cyan-400 font-semibold mb-2 flex items-center gap-1">
+                <Zap className="w-4 h-4" /> EV Charging
+              </p>
+            </div>
+            
+            {/* Start Charge - Only for EV cars on EV spots not already charging */}
+            <button
+              onClick={handleStartCharge}
+              disabled={!selectedSpot || !selectedSpot.isEV || selectedSpot.status !== 'occupied' || selectedSpot.isCharging || selectedSpot.vehicle?.type !== 'ev'}
+              className="w-full py-3 bg-cyan-600 hover:bg-cyan-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-lg flex items-center justify-center gap-2 transition-colors"
+              title={selectedSpot?.vehicle?.type !== 'ev' ? 'Seuls les véhicules EV peuvent charger' : ''}
+            >
+              <Zap className="w-5 h-5" /> Démarrer Charge
+            </button>
+            
+            {/* Helper text for disabled charging */}
+            {selectedSpot && selectedSpot.isEV && selectedSpot.status === 'occupied' && selectedSpot.vehicle?.type !== 'ev' && (
+              <p className="text-xs text-yellow-400 text-center -mt-1 mb-1">
+                ⚠️ Véhicule non-EV ne peut pas charger
+              </p>
+            )}
+            
+            {/* Stop Charge - Only when charging is active */}
+            <button
+              onClick={handleStopCharge}
+              disabled={!selectedSpot || !selectedSpot.isCharging}
+              className="w-full py-3 bg-orange-600 hover:bg-orange-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-lg flex items-center justify-center gap-2 transition-colors"
+            >
+              <XCircle className="w-5 h-5" /> Arrêter Charge
+            </button>
+            
+            {/* Charging status indicator */}
+            {selectedSpot && selectedSpot.isCharging && (
+              <p className="text-xs text-green-400 text-center -mt-1 mb-1 flex items-center justify-center gap-1">
+                <span className="animate-pulse">●</span> Charge en cours - Cliquez Arrêter ou Départ pour terminer
+              </p>
+            )}
             
             {/* Séparateur */}
             <div className="border-t border-slate-600 my-3"></div>

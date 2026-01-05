@@ -29,6 +29,10 @@ class SimulatorController {
         this.activeReservations = new Map(); // spotId -> { reservationId, userId }
         this.occupiedSpots = new Map();      // spotId -> { userId, vehicleId }
         this.activeChargingSessions = new Map(); // stationId -> { sessionId, userId }
+        
+        // Track pending transactions to prevent concurrent operations on same resource
+        this.pendingSpots = new Set();      // spots with in-flight transactions
+        this.pendingStations = new Set();   // stations with in-flight transactions
     }
 
     /**
@@ -300,6 +304,52 @@ class SimulatorController {
                 endTime: null
             };
 
+            // CRITICAL: Clear in-memory state
+            this.activeReservations.clear();
+            this.occupiedSpots.clear();
+            this.activeChargingSessions.clear();
+            this.pendingSpots.clear();
+            this.pendingStations.clear();
+
+            // Re-sync in-memory state from ledger to avoid stale collisions
+            try {
+                const spotsRaw = await blockchainService.getAllParkingSpots();
+                const spots = typeof spotsRaw === 'string' ? JSON.parse(spotsRaw) : spotsRaw;
+
+                spots.forEach((spot) => {
+                    if (spot.status === 'RESERVED' && spot.currentReservation) {
+                        this.activeReservations.set(spot.spotId, {
+                            reservationId: spot.currentReservation.reservationId,
+                            userId: spot.currentReservation.userId
+                        });
+                    }
+                    if (spot.status === 'OCCUPIED' && spot.currentOccupant) {
+                        this.occupiedSpots.set(spot.spotId, {
+                            userId: spot.currentOccupant.userId,
+                            vehicleId: spot.currentOccupant.vehicleId || 'UNKNOWN'
+                        });
+                    }
+                });
+            } catch (err) {
+                logger.warn('Could not resync parking spots from ledger:', err.message);
+            }
+
+            try {
+                const stationsRaw = await blockchainService.getAllChargingStations();
+                const stations = typeof stationsRaw === 'string' ? JSON.parse(stationsRaw) : stationsRaw;
+
+                stations.forEach((station) => {
+                    if (station.status === 'IN_USE' && station.currentSession) {
+                        this.activeChargingSessions.set(station.stationId, {
+                            sessionId: station.currentSession.sessionId,
+                            userId: station.currentSession.userId
+                        });
+                    }
+                });
+            } catch (err) {
+                logger.warn('Could not resync charging stations from ledger:', err.message);
+            }
+
             res.json({
                 success: true,
                 message: 'Simulator stats reset',
@@ -369,59 +419,72 @@ class SimulatorController {
         const userId = `USER_${Math.floor(Math.random() * 1000)}`;
         const vehicleId = `VEH_${userId}_${Math.floor(Math.random() * 100)}`;
 
+        // Skip if there's already a pending transaction on this spot
+        if (this.pendingSpots.has(spotId)) {
+            return { success: false, action: 'skipped', spotId, error: 'Transaction pending' };
+        }
+
         let action, result;
 
         // Check current state of spot to decide action
         const hasReservation = this.activeReservations.has(spotId);
         const isOccupied = this.occupiedSpots.has(spotId);
 
-        if (isOccupied) {
-            // Spot is occupied - try to liberate
-            action = 'liberate';
-            const occupant = this.occupiedSpots.get(spotId);
-            result = await blockchainService.submitTransaction('parkingContract', 'liberateSpot', [
-                spotId,
-                occupant.userId
-            ]);
-            if (result.success) {
-                this.occupiedSpots.delete(spotId);
-            }
-        } else if (hasReservation) {
-            // Spot is reserved - try to occupy
-            action = 'occupy';
-            const reservation = this.activeReservations.get(spotId);
-            result = await blockchainService.submitTransaction('parkingContract', 'occupySpot', [
-                reservation.reservationId,
-                vehicleId
-            ]);
-            if (result.success) {
-                this.activeReservations.delete(spotId);
-                this.occupiedSpots.set(spotId, { userId: reservation.userId, vehicleId });
-            }
-        } else {
-            // Spot is available - try to reserve
-            action = 'reserve';
-            const durationMinutes = String(Math.floor(Math.random() * 120) + 30); // 30-150 minutes
-            const paymentMethod = ['CREDIT_CARD', 'MOBILE_PAY', 'CASH'][Math.floor(Math.random() * 3)];
-            
-            result = await blockchainService.submitTransaction('parkingContract', 'reserveSpot', [
-                userId,
-                spotId,
-                durationMinutes,
-                paymentMethod
-            ]);
-            
-            if (result.success && result.data) {
-                try {
-                    const resData = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
-                    this.activeReservations.set(spotId, {
-                        reservationId: resData.reservationId,
-                        userId
-                    });
-                } catch (e) {
-                    logger.warn('Could not parse reservation result:', e);
+        // Mark spot as having a pending transaction
+        this.pendingSpots.add(spotId);
+
+        try {
+            if (isOccupied) {
+                // Spot is occupied - try to liberate
+                action = 'liberate';
+                const occupant = this.occupiedSpots.get(spotId);
+                result = await blockchainService.submitTransaction('parkingContract', 'liberateSpot', [
+                    spotId,
+                    occupant.userId
+                ]);
+                if (result.success) {
+                    this.occupiedSpots.delete(spotId);
+                }
+            } else if (hasReservation) {
+                // Spot is reserved - try to occupy
+                action = 'occupy';
+                const reservation = this.activeReservations.get(spotId);
+                result = await blockchainService.submitTransaction('parkingContract', 'occupySpot', [
+                    reservation.reservationId,
+                    vehicleId
+                ]);
+                if (result.success) {
+                    this.activeReservations.delete(spotId);
+                    this.occupiedSpots.set(spotId, { userId: reservation.userId, vehicleId });
+                }
+            } else {
+                // Spot is available - try to reserve
+                action = 'reserve';
+                const durationMinutes = String(Math.floor(Math.random() * 120) + 30); // 30-150 minutes
+                const paymentMethod = ['CREDIT_CARD', 'MOBILE_PAY', 'CASH'][Math.floor(Math.random() * 3)];
+                
+                result = await blockchainService.submitTransaction('parkingContract', 'reserveSpot', [
+                    userId,
+                    spotId,
+                    durationMinutes,
+                    paymentMethod
+                ]);
+                
+                if (result.success && result.data) {
+                    try {
+                        const resData = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
+                        this.activeReservations.set(spotId, {
+                            reservationId: resData.reservationId,
+                            userId
+                        });
+                    } catch (e) {
+                        logger.warn('Could not parse reservation result:', e);
+                    }
                 }
             }
+        } finally {
+            // Always remove from pending, even if transaction failed
+            this.pendingSpots.delete(spotId);
         }
 
         // Broadcast event
@@ -451,48 +514,61 @@ class SimulatorController {
 
         let action, result;
 
+        // Skip if station already has a pending transaction
+        if (this.pendingStations.has(stationId)) {
+            return { success: false, action: 'skipped', stationId, error: 'Transaction pending' };
+        }
+
         // Check current state of station
         const hasActiveSession = this.activeChargingSessions.has(stationId);
 
-        if (hasActiveSession) {
-            // Station has active session - try to stop
-            action = 'stop';
-            const session = this.activeChargingSessions.get(stationId);
-            const finalKwh = String((Math.random() * 50 + 10).toFixed(2)); // 10-60 kWh
-            
-            result = await blockchainService.submitTransaction('chargingContract', 'stopCharging', [
-                session.sessionId,
-                finalKwh
-            ]);
-            
-            if (result.success) {
-                this.activeChargingSessions.delete(stationId);
-            }
-        } else {
-            // Station is available - try to start
-            action = 'start';
-            const targetKwh = String((Math.random() * 60 + 20).toFixed(2)); // 20-80 kWh
-            const paymentMethod = ['CREDIT_CARD', 'MOBILE_PAY', 'RFID'][Math.floor(Math.random() * 3)];
-            
-            result = await blockchainService.submitTransaction('chargingContract', 'startCharging', [
-                userId,
-                stationId,
-                vehicleId,
-                targetKwh,
-                paymentMethod
-            ]);
-            
-            if (result.success && result.data) {
-                try {
-                    const sessionData = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
-                    this.activeChargingSessions.set(stationId, {
-                        sessionId: sessionData.sessionId,
-                        userId
-                    });
-                } catch (e) {
-                    logger.warn('Could not parse charging session result:', e);
+        // Mark station as having a pending transaction
+        this.pendingStations.add(stationId);
+
+        try {
+            if (hasActiveSession) {
+                // Station has active session - try to stop
+                action = 'stop';
+                const session = this.activeChargingSessions.get(stationId);
+                const finalKwh = String((Math.random() * 50 + 10).toFixed(2)); // 10-60 kWh
+                
+                result = await blockchainService.submitTransaction('chargingContract', 'stopCharging', [
+                    session.sessionId,
+                    finalKwh
+                ]);
+                
+                if (result.success) {
+                    this.activeChargingSessions.delete(stationId);
+                }
+            } else {
+                // Station is available - try to start
+                action = 'start';
+                const targetKwh = String((Math.random() * 60 + 20).toFixed(2)); // 20-80 kWh
+                const paymentMethod = ['CREDIT_CARD', 'MOBILE_PAY', 'RFID'][Math.floor(Math.random() * 3)];
+                
+                result = await blockchainService.submitTransaction('chargingContract', 'startCharging', [
+                    userId,
+                    stationId,
+                    vehicleId,
+                    targetKwh,
+                    paymentMethod
+                ]);
+                
+                if (result.success && result.data) {
+                    try {
+                        const sessionData = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
+                        this.activeChargingSessions.set(stationId, {
+                            sessionId: sessionData.sessionId,
+                            userId
+                        });
+                    } catch (e) {
+                        logger.warn('Could not parse charging session result:', e);
+                    }
                 }
             }
+        } finally {
+            // Always remove from pending, even if transaction failed
+            this.pendingStations.delete(stationId);
         }
 
         // Broadcast event

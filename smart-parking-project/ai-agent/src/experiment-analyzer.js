@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { llmCompletion } = require('./utils/llm');
 
 /**
  * Experiment Analyzer - Analyse les résultats des benchmarks blockchain
@@ -30,10 +31,9 @@ class ExperimentAnalyzer {
                 const data = JSON.parse(fs.readFileSync(this.experimentsPath, 'utf8'));
                 this.experiments = data.experiments || [];
                 this.metadata = data.metadata || {};
-                console.log(`📊 Loaded ${this.experiments.length} experiments from file`);
+                console.log(`✅ Loaded ${this.experiments.length} experiments`);
             } else {
-                console.log('⚠️ experiments.json not found, using empty data');
-                this.experiments = [];
+                console.log('⚠️ No experiments file found yet');
             }
         } catch (error) {
             console.error('Error loading experiments:', error.message);
@@ -95,6 +95,7 @@ class ExperimentAnalyzer {
                     largestBlockSize: largest.blockSize,
                     tpsImprovement: parseFloat(tpsImprovement),
                     latencyChange: parseFloat(latencyChange),
+                    summary: `${interval}: TPS +${tpsImprovement}%, Latence +${latencyChange}%`,
                     recommendation: parseFloat(tpsImprovement) > 20 && parseFloat(latencyChange) < 50 
                         ? 'Augmenter la taille des blocs est bénéfique'
                         : 'Impact mitigé, évaluer selon les besoins'
@@ -131,7 +132,7 @@ class ExperimentAnalyzer {
             const sorted = exps.sort((a, b) => a.blockIntervalMs - b.blockIntervalMs);
             
             if (sorted.length >= 2) {
-                const fastest = sorted[0]; // Plus petit interval = plus fréquent
+                const fastest = sorted[0];
                 const slowest = sorted[sorted.length - 1];
                 
                 const tpsChange = ((fastest.tps - slowest.tps) / slowest.tps * 100).toFixed(1);
@@ -143,6 +144,7 @@ class ExperimentAnalyzer {
                     slowestInterval: slowest.blockInterval,
                     tpsChange: parseFloat(tpsChange),
                     latencyImprovement: parseFloat(latencyImprovement),
+                    summary: `${size} msgs: Latence -${latencyImprovement}% avec ${fastest.blockInterval}`,
                     recommendation: parseFloat(latencyImprovement) > 50 
                         ? 'Fréquence élevée recommandée pour basse latence'
                         : 'Fréquence peut être ajustée selon la charge'
@@ -170,7 +172,6 @@ class ExperimentAnalyzer {
 
         switch (priority) {
             case 'throughput':
-                // Maximiser TPS
                 optimal = this.experiments.reduce((best, exp) => 
                     exp.tps > best.tps ? exp : best
                 );
@@ -178,7 +179,6 @@ class ExperimentAnalyzer {
                 break;
                 
             case 'latency':
-                // Minimiser latence
                 optimal = this.experiments.reduce((best, exp) => 
                     exp.latencyMs < best.latencyMs ? exp : best
                 );
@@ -186,15 +186,13 @@ class ExperimentAnalyzer {
                 break;
                 
             case 'reliability':
-                // Maximiser taux de succès
                 optimal = this.experiments.reduce((best, exp) => 
                     exp.successRate > best.successRate ? exp : best
                 );
                 reason = `Configuration avec la meilleure fiabilité: ${optimal.successRate}%`;
                 break;
                 
-            default: // balanced
-                // Score combiné
+            default:
                 const scored = this.experiments.map(exp => {
                     const tpsScore = exp.tps / Math.max(...this.experiments.map(e => e.tps));
                     const latencyScore = 1 - (exp.latencyMs / Math.max(...this.experiments.map(e => e.latencyMs)));
@@ -254,52 +252,89 @@ class ExperimentAnalyzer {
     /**
      * Générer des insights basés sur les expériences
      */
-    generateInsights() {
+    async generateInsights() {
         this.loadExperiments();
         
         if (this.experiments.length === 0) {
             return {
+                generatedAt: new Date().toISOString(),
+                basedOnExperiments: 0,
+                metadata: this.metadata,
                 insights: [{
-                    type: 'info',
-                    title: 'Aucune donnée disponible',
-                    message: 'Lancez le benchmark pour générer des données d\'analyse',
+                    type: 'warning',
+                    title: 'Aucune expérience',
+                    message: 'Aucune donnée d\'expérience disponible',
                     category: 'blockchain',
-                    priority: 'medium',
-                    recommendation: 'Exécutez ./scripts/blockchain-benchmark.sh'
+                    priority: 'high',
+                    recommendation: 'Ajoutez des résultats de benchmark pour générer des insights.'
                 }]
             };
         }
 
         const insights = [];
-
-        // Analyse de la meilleure config
         const optimal = this.findOptimalConfiguration('balanced');
+        let optimalMessage = `${optimal.optimal.blockInterval} / ${optimal.optimal.blockSize} msgs - TPS: ${optimal.optimal.tps}, Latence: ${optimal.optimal.latencyMs}ms`;
+        let optimalRecommendation = optimal.reason;
+
+        // Use LLM for advanced explanation if enabled
+        if (process.env.ENABLE_OPENAI === 'true') {
+            try {
+                const prompt = `Smart city blockchain experiment results: ${JSON.stringify(this.experiments.slice(0, 10))}. What is the optimal configuration and why?`;
+                const llmResult = await llmCompletion(prompt, { max_tokens: 200 });
+                if (llmResult) {
+                    optimalRecommendation = llmResult.trim();
+                }
+            } catch (e) {
+                // fallback to default
+            }
+        }
+        
         insights.push({
             type: 'success',
             title: 'Configuration Optimale Identifiée',
-            message: `${optimal.optimal.blockInterval} / ${optimal.optimal.blockSize} msgs - TPS: ${optimal.optimal.tps}, Latence: ${optimal.optimal.latencyMs}ms`,
+            message: optimalMessage,
             category: 'blockchain',
             priority: 'high',
-            recommendation: optimal.reason
+            recommendation: optimalRecommendation
         });
 
         // Analyse de l'impact taille blocs
         const blockSizeImpact = this.analyzeBlockSizeImpact();
         if (blockSizeImpact.analysis?.length > 0) {
-            const avgImprovement = blockSizeImpact.analysis.reduce((sum, a) => sum + a.tpsImprovement, 0) / blockSizeImpact.analysis.length;
+            let blockSizeRecommendation = blockSizeImpact.conclusion;
+            if (process.env.ENABLE_OPENAI === 'true') {
+                try {
+                    const prompt = `Given these blockchain experiments: ${JSON.stringify(this.experiments.slice(0, 10))}, analyze the impact of block size on performance.`;
+                    const llmResult = await llmCompletion(prompt, { max_tokens: 150 });
+                    if (llmResult) {
+                        blockSizeRecommendation = llmResult.trim();
+                    }
+                } catch (e) {}
+            }
             insights.push({
-                type: avgImprovement > 30 ? 'warning' : 'info',
-                title: 'Impact Taille des Blocs',
-                message: `Augmenter la taille améliore le TPS de ${avgImprovement.toFixed(0)}% en moyenne`,
+                type: 'info',
+                title: blockSizeImpact.title,
+                message: blockSizeImpact.analysis[0]?.summary || '',
                 category: 'blockchain',
-                priority: avgImprovement > 30 ? 'high' : 'medium',
-                recommendation: blockSizeImpact.conclusion
+                priority: 'medium',
+                recommendation: blockSizeRecommendation
             });
         }
 
         // Analyse latence
         const lowestLatency = this.experiments.reduce((best, e) => e.latencyMs < best.latencyMs ? e : best);
         const highestLatency = this.experiments.reduce((worst, e) => e.latencyMs > worst.latencyMs ? e : worst);
+        let latencyRecommendation = `Pour minimiser la latence, utilisez ${lowestLatency.blockInterval} avec ${lowestLatency.blockSize} messages max`;
+        
+        if (process.env.ENABLE_OPENAI === 'true') {
+            try {
+                const prompt = `Based on these experiments: ${JSON.stringify(this.experiments.slice(0, 10))}, what configuration minimizes latency and why?`;
+                const llmResult = await llmCompletion(prompt, { max_tokens: 100 });
+                if (llmResult) {
+                    latencyRecommendation = llmResult.trim();
+                }
+            } catch (e) {}
+        }
         
         insights.push({
             type: 'info',
@@ -307,20 +342,32 @@ class ExperimentAnalyzer {
             message: `De ${lowestLatency.latencyMs}ms (${lowestLatency.blockInterval}/${lowestLatency.blockSize}) à ${highestLatency.latencyMs}ms (${highestLatency.blockInterval}/${highestLatency.blockSize})`,
             category: 'blockchain',
             priority: 'low',
-            recommendation: `Pour minimiser la latence, utilisez ${lowestLatency.blockInterval} avec ${lowestLatency.blockSize} messages max`
+            recommendation: latencyRecommendation
         });
 
         // Fiabilité
         const avgSuccessRate = this.experiments.reduce((sum, e) => sum + e.successRate, 0) / this.experiments.length;
+        let reliabilityRecommendation = avgSuccessRate > 97 
+            ? 'La blockchain est fiable dans toutes les configurations testées'
+            : 'Certaines configurations présentent des taux d\'échec élevés';
+            
+        if (process.env.ENABLE_OPENAI === 'true') {
+            try {
+                const prompt = `Given these experiments: ${JSON.stringify(this.experiments.slice(0, 10))}, analyze the reliability and suggest improvements.`;
+                const llmResult = await llmCompletion(prompt, { max_tokens: 100 });
+                if (llmResult) {
+                    reliabilityRecommendation = llmResult.trim();
+                }
+            } catch (e) {}
+        }
+        
         insights.push({
             type: avgSuccessRate > 97 ? 'success' : 'warning',
             title: 'Fiabilité Globale',
             message: `Taux de succès moyen: ${avgSuccessRate.toFixed(1)}% sur ${this.experiments.length} configurations`,
             category: 'blockchain',
             priority: avgSuccessRate < 95 ? 'high' : 'low',
-            recommendation: avgSuccessRate > 97 
-                ? 'La blockchain est fiable dans toutes les configurations testées'
-                : 'Certaines configurations présentent des taux d\'échec élevés'
+            recommendation: reliabilityRecommendation
         });
 
         return {
@@ -389,18 +436,18 @@ class ExperimentAnalyzer {
      */
     generateBlockSizeConclusion(analysis) {
         if (!analysis || analysis.length === 0) {
-            return 'Données insuffisantes pour conclure';
+            return 'Données insuffisantes pour analyser l\'impact de la taille des blocs.';
         }
 
         const avgTpsImprovement = analysis.reduce((sum, a) => sum + a.tpsImprovement, 0) / analysis.length;
         const avgLatencyChange = analysis.reduce((sum, a) => sum + a.latencyChange, 0) / analysis.length;
 
         if (avgTpsImprovement > 50 && avgLatencyChange < 30) {
-            return '✅ Augmenter la taille des blocs améliore significativement le débit avec un impact limité sur la latence. Recommandation: utiliser des blocs de grande taille.';
-        } else if (avgTpsImprovement > 20) {
-            return '⚠️ L\'augmentation de la taille des blocs améliore le débit mais peut impacter la latence. Compromis à évaluer selon vos priorités.';
+            return `Augmenter la taille des blocs améliore significativement le TPS (+${avgTpsImprovement.toFixed(0)}%) avec impact latence modéré (+${avgLatencyChange.toFixed(0)}%).`;
+        } else if (avgLatencyChange > 60) {
+            return `Attention: l\'augmentation de taille augmente fortement la latence (+${avgLatencyChange.toFixed(0)}%). Privilégier des blocs plus petits.`;
         } else {
-            return 'ℹ️ L\'impact de la taille des blocs est modéré dans cette configuration réseau.';
+            return `Impact modéré de la taille des blocs. TPS: +${avgTpsImprovement.toFixed(0)}%, Latence: +${avgLatencyChange.toFixed(0)}%.`;
         }
     }
 
@@ -409,17 +456,17 @@ class ExperimentAnalyzer {
      */
     generateFrequencyConclusion(analysis) {
         if (!analysis || analysis.length === 0) {
-            return 'Données insuffisantes pour conclure';
+            return 'Données insuffisantes pour analyser l\'impact de la fréquence.';
         }
 
         const avgLatencyImprovement = analysis.reduce((sum, a) => sum + a.latencyImprovement, 0) / analysis.length;
 
         if (avgLatencyImprovement > 60) {
-            return '✅ Une fréquence de blocs élevée (interval court) réduit drastiquement la latence. Essentiel pour les applications temps-réel.';
-        } else if (avgLatencyImprovement > 30) {
-            return '⚠️ La fréquence des blocs impacte modérément la latence. Un interval de 1-2s offre un bon compromis.';
+            return `Augmenter la fréquence (réduire l\'interval) réduit fortement la latence (-${avgLatencyImprovement.toFixed(0)}%). Recommandé pour applications temps-réel.`;
+        } else if (avgLatencyImprovement < 20) {
+            return `Impact faible de la fréquence sur la latence (-${avgLatencyImprovement.toFixed(0)}%). Autres facteurs plus importants.`;
         } else {
-            return 'ℹ️ L\'impact de la fréquence est limité. Autres facteurs peuvent être plus déterminants.';
+            return `Fréquence modérément impactante sur la latence (-${avgLatencyImprovement.toFixed(0)}%). Ajuster selon besoins.`;
         }
     }
 }

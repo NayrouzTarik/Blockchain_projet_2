@@ -1,5 +1,7 @@
 'use strict';
 
+const { llmCompletion } = require('./utils/llm');
+
 /**
  * Recommendation Engine for Smart Parking AI Agent
  * Provides recommendations for blockchain configuration and parking optimization
@@ -50,7 +52,7 @@ class RecommendationEngine {
     /**
      * Recommend blockchain configuration based on requirements
      */
-    recommendBlockchainConfig(requirements) {
+    async recommendBlockchainConfig(requirements) {
         const { targetTps, maxLatency } = requirements;
         
         // Find best matching profile
@@ -79,7 +81,7 @@ class RecommendationEngine {
         // Generate custom recommendation if no good match
         const customConfig = this.generateCustomConfig(targetTps, maxLatency);
 
-        return {
+        const result = {
             recommendation: bestProfile || customConfig,
             matchScore: bestScore.toFixed(0),
             allProfiles: Object.entries(this.configProfiles).map(([key, profile]) => ({
@@ -88,7 +90,7 @@ class RecommendationEngine {
                 suitability: this.calculateSuitability(profile, targetTps, maxLatency)
             })),
             customConfig,
-            explanation: this.generateExplanation(targetTps, maxLatency, bestProfile),
+            explanation: await this.generateExplanation(targetTps, maxLatency, bestProfile),
             implementationSteps: [
                 '1. Modifier configtx.yaml avec les nouveaux paramètres',
                 '2. Redéployer le réseau avec ./network.sh down && ./network.sh up',
@@ -96,6 +98,21 @@ class RecommendationEngine {
                 '4. Exécuter des tests de validation'
             ]
         };
+
+        // Optionally use LLM for advanced explanation
+        if (process.env.ENABLE_OPENAI === 'true') {
+            try {
+                const prompt = `You are a blockchain expert. Given the requirements: TPS=${requirements.targetTps}, max latency=${requirements.maxLatency}ms, recommend the best Fabric config (batchTimeout, maxMessageCount, absoluteMaxBytes) and explain why.`;
+                const llmExplanation = await llmCompletion(prompt, { max_tokens: 256 });
+                if (llmExplanation) {
+                    result.llmExplanation = llmExplanation.trim();
+                }
+            } catch (e) {
+                // Fallback to default explanation
+            }
+        }
+
+        return result;
     }
 
     /**
@@ -152,7 +169,7 @@ class RecommendationEngine {
     /**
      * Generate explanation for recommendation
      */
-    generateExplanation(targetTps, maxLatency, profile) {
+    async generateExplanation(targetTps, maxLatency, profile) {
         if (!profile) {
             return 'Aucun profil standard ne correspond parfaitement à vos besoins. Une configuration personnalisée est recommandée.';
         }
@@ -179,7 +196,7 @@ class RecommendationEngine {
     /**
      * Recommend optimal parking spot
      */
-    recommendParkingSpot(spots) {
+    async recommendParkingSpot(spots) {
         if (!spots || spots.length === 0) {
             return {
                 recommendation: 'no_data',
@@ -262,7 +279,7 @@ class RecommendationEngine {
     /**
      * Recommend charging station
      */
-    recommendChargingStation(stations) {
+    async recommendChargingStation(stations) {
         if (!stations || stations.length === 0) {
             return {
                 recommendation: 'no_data',

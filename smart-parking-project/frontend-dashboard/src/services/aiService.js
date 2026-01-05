@@ -45,8 +45,8 @@ class AIService {
 
       return data;
     } catch (error) {
-      console.warn('AI Agent non disponible:', error.message);
-      return null;
+      // Propagate error so UI can display it (no fallback)
+      throw new Error('AI Agent non disponible: ' + error.message);
     }
   }
 

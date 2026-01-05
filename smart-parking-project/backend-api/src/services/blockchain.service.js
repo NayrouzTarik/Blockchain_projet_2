@@ -114,6 +114,10 @@ class BlockchainService extends EventEmitter {
         this.chargingContract = null;
         this.connected = false;
 
+        // Transaction queue for sequential processing
+        this.transactionQueue = [];
+        this.isProcessingQueue = false;
+
         // Metrics for experimentation
         this.metrics = {
             totalTransactions: 0,
@@ -159,7 +163,8 @@ class BlockchainService extends EventEmitter {
                 config.fabric.peerEndpoint,
                 tlsCredentials,
                 {
-                    'grpc.ssl_target_name_override': config.fabric.peerHostAlias
+                    'grpc.ssl_target_name_override': config.fabric.peerHostAlias,
+                    'grpc.default_authority': config.fabric.peerHostAlias
                 }
             );
 
@@ -172,15 +177,15 @@ class BlockchainService extends EventEmitter {
             const privateKey = crypto.createPrivateKey(key);
             const signer = signers.newPrivateKeySigner(privateKey);
 
-            // Connect to gateway
+            // Connect to gateway with increased timeouts for high-load scenarios
             this.gateway = connect({
                 client: this.client,
                 identity,
                 signer,
-                evaluateOptions: () => ({ deadline: Date.now() + 30000 }),
-                endorseOptions: () => ({ deadline: Date.now() + 30000 }),
-                submitOptions: () => ({ deadline: Date.now() + 30000 }),
-                commitStatusOptions: () => ({ deadline: Date.now() + 60000 })
+                evaluateOptions: () => ({ deadline: Date.now() + 60000 }),   // 60s for queries
+                endorseOptions: () => ({ deadline: Date.now() + 120000 }),  // 120s for endorsement
+                submitOptions: () => ({ deadline: Date.now() + 120000 }),   // 120s for submit
+                commitStatusOptions: () => ({ deadline: Date.now() + 300000 }) // 5min for commit
             });
 
             // Get network and contracts
@@ -307,73 +312,106 @@ class BlockchainService extends EventEmitter {
 
     /**
      * Generic submit transaction method for simulator
+     * Uses queuing to prevent gRPC stream overwhelming
      * @param {string} contractName - 'parkingContract' or 'chargingContract'
      * @param {string} functionName - The function to call
      * @param {Array} args - Arguments for the function
      */
     async submitTransaction(contractName, functionName, args = []) {
-        const startTime = Date.now();
-
-        try {
-            // Get the right contract
-            const contract = contractName === 'chargingContract'
-                ? this.chargingContract
-                : this.parkingContract;
-
-            if (!contract) {
-                throw new Error(`Contract ${contractName} not initialized. Is blockchain connected?`);
-            }
-
-            this.metrics.totalTransactions++;
-
-            const result = await contract.submitTransaction(functionName, ...args);
-
-            const latency = Date.now() - startTime;
-            this.metrics.successfulTransactions++;
-            this.metrics.transactionLatencies.push({
-                timestamp: Date.now(),
-                latency,
-                function: functionName
+        return new Promise((resolve, reject) => {
+            // Add to queue
+            this.transactionQueue.push({
+                contractName,
+                functionName,
+                args,
+                resolve,
+                reject,
+                startTime: Date.now()
             });
 
-            this.emit('transaction', {
-                type: 'submit',
-                contract: contractName,
-                function: functionName,
-                status: 'success',
-                latency,
-                timestamp: new Date().toISOString()
-            });
+            // Process queue if not already processing
+            this.processTransactionQueue();
+        });
+    }
 
-            logger.debug(`TX ${contractName}.${functionName} completed in ${latency}ms`);
-
-            return {
-                success: true,
-                latency,
-                data: safeParseResult(result, {})
-            };
-        } catch (error) {
-            const latency = Date.now() - startTime;
-            this.metrics.failedTransactions++;
-
-            this.emit('transaction', {
-                type: 'submit',
-                contract: contractName,
-                function: functionName,
-                status: 'failed',
-                error: error.message,
-                latency,
-                timestamp: new Date().toISOString()
-            });
-
-            logger.error(`TX ${contractName}.${functionName} failed: ${error.message}`);
-
-            return {
-                success: false,
-                latency,
-                error: error.message
-            };
+    async processTransactionQueue() {
+        if (this.isProcessingQueue || this.transactionQueue.length === 0) {
+            return;
         }
+
+        this.isProcessingQueue = true;
+
+        while (this.transactionQueue.length > 0) {
+            const tx = this.transactionQueue.shift();
+            const { contractName, functionName, args, resolve, reject, startTime } = tx;
+
+            try {
+                // Get the right contract
+                const contract = contractName === 'chargingContract'
+                    ? this.chargingContract
+                    : this.parkingContract;
+
+                if (!contract) {
+                    throw new Error(`Contract ${contractName} not initialized. Is blockchain connected?`);
+                }
+
+                this.metrics.totalTransactions++;
+
+                const result = await contract.submitTransaction(functionName, ...args);
+
+                const latency = Date.now() - startTime;
+                this.metrics.successfulTransactions++;
+                this.metrics.transactionLatencies.push({
+                    timestamp: Date.now(),
+                    latency,
+                    function: functionName
+                });
+
+                this.emit('transaction', {
+                    type: 'submit',
+                    contract: contractName,
+                    function: functionName,
+                    status: 'success',
+                    latency,
+                    timestamp: new Date().toISOString()
+                });
+
+                logger.debug(`TX ${contractName}.${functionName} completed in ${latency}ms`);
+
+                resolve({
+                    success: true,
+                    latency,
+                    data: safeParseResult(result, {})
+                });
+
+                // Small delay between transactions to prevent gRPC overwhelming
+                await new Promise(r => setTimeout(r, 50));
+
+            } catch (error) {
+                const latency = Date.now() - startTime;
+                this.metrics.failedTransactions++;
+
+                this.emit('transaction', {
+                    type: 'submit',
+                    contract: contractName,
+                    function: functionName,
+                    status: 'failed',
+                    error: error.message,
+                    latency,
+                    timestamp: new Date().toISOString()
+                });
+
+                logger.error(`TX ${contractName}.${functionName} failed: ${error.message}`);
+
+                resolve({
+                    success: false,
+                    latency,
+                    error: error.message
+                });
+            }
+        }
+
+        this.isProcessingQueue = false;
     }
 
     async evaluateTransaction(contract, functionName, ...args) {

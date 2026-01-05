@@ -20,10 +20,10 @@ module.exports = {
         peerEndpoint: process.env.PEER_ENDPOINT || 'localhost:7051',
         peerHostAlias: process.env.PEER_HOST_ALIAS || 'peer0.org1.example.com',
         // Paths relative to networkPath
-        cryptoPath: 'organizations/peerOrganizations/org2.example.com',
-        keyDirectoryPath: 'users/User1@org2.example.com/msp/keystore',
-        certDirectoryPath: 'users/User1@org2.example.com/msp/signcerts',
-        tlsCertPath: 'peers/peer0.org2.example.com/tls/ca.crt'
+        cryptoPath: process.env.CRYPTO_PATH || 'organizations/peerOrganizations/org1.example.com',
+        keyDirectoryPath: process.env.KEY_DIRECTORY_PATH || 'users/User1@org1.example.com/msp/keystore',
+        certDirectoryPath: process.env.CERT_DIRECTORY_PATH || 'users/User1@org1.example.com/msp/signcerts',
+        tlsCertPath: process.env.TLS_CERT_PATH || 'peers/peer0.org1.example.com/tls/ca.crt'
     },
     mongodb: {
         uri: process.env.MONGODB_URI || 'mongodb://localhost:27017/smart-parking'
